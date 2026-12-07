@@ -159,16 +159,18 @@ function presu(o = O(), libre = false) {
   const adic = (o.adicionales || []).map(a => { const rr = rows.filter(x => x.it.adic === a.n); return {a, rows:rr, total:sum(rr.map(x => x.parc))}; });
   return {rows, total, porRubro, base, adic, totalAdic:total - bTotal, mat:sum(rows.map(r => r.parcMat)), mo:sum(rows.map(r => r.parcMo)), iva:total * S.params.iva};
 }
-function plan(o = O()) {
-  const P = presu(o), W = o.semanas;
+function plan(o = O(), cli = false) {
+  const P = presu(o), W = o.semanas, pv = r => cli ? r.parc * coefCliente(o, r.it) : r.parc;
   const sem = Array(W).fill(0);
-  P.rows.forEach(r => (r.it.plan || []).forEach((p, w) => { if (w < W) sem[w] += r.parc * (p || 0); }));
+  P.rows.forEach(r => (r.it.plan || []).forEach((p, w) => { if (w < W) sem[w] += pv(r) * (p || 0); }));
   let ac = 0; const acum = sem.map(v => ac += v);
   const real = Array(W).fill(null); const certs = [];
   for (const c of o.contratos) for (const x of certChain(o, c)) certs.push(x);
   certs.sort((a, b) => a.cert.fecha < b.cert.fecha ? -1 : 1);
-  let racc = 0; const puntos = certs.map(x => { racc += x.subtotal; const w = x.cert.fecha < o.inicio ? 0 : pIdx(o, x.cert.fecha); return {w, v:racc, cert:x.cert}; });
-  return {P, sem, acum, total:P.total, puntos, real};
+  let racc = 0; let puntos = certs.map(x => { racc += x.subtotal; const w = x.cert.fecha < o.inicio ? 0 : pIdx(o, x.cert.fecha); return {w, v:racc, cert:x.cert}; });
+  // al comitente: avance acumulado de cada certificado general, a precios con índice
+  if (cli) puntos = (o.generales || []).slice().sort((a, b) => a.n - b.n).map(g => ({w:g.hasta < o.inicio ? 0 : pIdx(o, g.hasta), v:generalCalc(o, g).avAcum, gen:g}));
+  return {P, sem, acum, total:cli ? sum(P.rows.map(pv)) : P.total, puntos, real, cli, pv};
 }
 function precioBase(c, r) { return c.tipo === 'MO' ? r.pumo : r.pu; }
 function coefContrato(c, cod) { return c.indItems?.[cod] ?? c.indice ?? 1; }
@@ -421,19 +423,21 @@ function adicionalesHtml(o, P, apuOpts) {
 }
 
 views.plan = () => {
-  const o = O(), PL = plan(o), W = o.semanas, P = PL.P;
+  const o = O(), CL = S.ui.vistaPlan === 'cliente', PL = plan(o, CL), W = o.semanas, P = PL.P, pv = PL.pv;
   const wk = Array.from({length:W}, (_, w) => w);
   return head('Plan de trabajo y curva de inversión', `Cargá el porcentaje de cada ítem ${pL(o).por}. La inversión ${pL(o).adj} sale de multiplicarlo por el parcial del presupuesto.`,
-    `<button data-doc="plan">Imprimir plan y curva</button>`) +
+    `<button data-doc="plan" data-id="${CL ? 'cliente' : ''}">${CL ? 'Imprimir plan y curva del comitente' : 'Imprimir plan y curva'}</button>`) +
+  `<div class="tools" role="group" aria-label="Vista del plan" style="margin:4px 0 10px"><button type="button" data-act="vistaPlan" data-v="obra" class="${CL ? 'ghost' : ''}" aria-pressed="${!CL}">Obra (costo)</button><button type="button" data-act="vistaPlan" data-v="cliente" class="${CL ? '' : 'ghost'}" aria-pressed="${CL}">Comitente (con índices)</button></div>` +
+  (CL ? `<p class="small mute" style="margin-top:0">Mismo plan de avance, valorizado a precios al comitente (presupuesto × índice del estudio). La curva roja es el avance acumulado de cada certificado general: muestra cuánto se le certificó al comitente frente a lo previsto.</p>` : '') +
   `<div class="grid-f" style="max-width:520px"><label class="f">Inicio de obra<input type="date" data-set="${P_('inicio')}" data-t="text" value="${esc(o.inicio)}"></label><label class="f">Planificar por<select data-act="periodo" aria-label="Período del plan"><option value="semana">Semanas</option><option value="quincena" ${isQui(o) ? 'selected' : ''}>Quincenas (14 días)</option><option value="mes" ${isMes(o) ? 'selected' : ''}>Meses</option></select></label><label class="f">Cantidad de ${pL(o).pl}${numIn(P_('semanas'), W)}</label></div>
-  <div class="chart" data-chart="curva"></div>
-  <div class="legend"><span><i style="background:var(--plan)"></i>Inversión ${pL(o).adj} planificada</span><span><i style="background:var(--plan);height:2px"></i>Acumulado plan</span>${PL.puntos.length ? '<span><i style="background:var(--brick)"></i>Acumulado certificado</span>' : ''}</div>
+  <div class="chart" data-chart="curva" data-modo="${CL ? 'cliente' : ''}"></div>
+  <div class="legend"><span><i style="background:var(--plan)"></i>${CL ? 'Certificación al comitente prevista' : `Inversión ${pL(o).adj} planificada`}</span><span><i style="background:var(--plan);height:2px"></i>Acumulado plan</span>${PL.puntos.length ? `<span><i style="background:var(--brick)"></i>${CL ? 'Certificados generales (acumulado)' : 'Acumulado certificado'}</span>` : ''}</div>
   <h2>Diagrama de barras</h2>
   <div class="scroll gantt" style="max-height:70vh"><table><thead><tr><th>N°</th><th>Ítem</th><th class="n">Parcial</th><th class="n">Suma</th>${wk.map(w => `<th class="n" title="${fDate(pIni(o, w))}">${isMes(o) ? MESES[pDate(pIni(o, w)).getMonth()] + ' ' + String(pDate(pIni(o, w)).getFullYear()).slice(2) : pL(o).c + (w + 1)}</th>`).join('')}</tr></thead><tbody>
   ${P.porRubro.map(g => `<tr class="rub"><td>${esc(g.r.cod)}</td><td colspan="${3 + W}">${esc(g.r.nombre)}</td></tr>` + g.rows.map(r => { const i = o.items.indexOf(r.it), s = sum(r.it.plan || []);
-    return `<tr><td>${esc(r.it.cod)}</td><td style="min-width:200px">${esc(r.it.desc)}</td><td class="n">${money(r.parc)}</td><td class="n ${Math.abs(s - 1) > 0.005 && r.it.q ? 'over' : ''}">${pct(s, 0)}</td>
+    return `<tr><td>${esc(r.it.cod)}</td><td style="min-width:200px">${esc(r.it.desc)}</td><td class="n">${money(pv(r))}</td><td class="n ${Math.abs(s - 1) > 0.005 && r.it.q ? 'over' : ''}">${pct(s, 0)}</td>
     ${wk.map(w => { const v = (r.it.plan || [])[w] || 0; return `<td class="w ${v ? 'on' : ''}"><input data-set="${P_('items', i, 'plan', w)}" data-t="pct" inputmode="decimal" value="${v ? inNum(Math.round(v * 1e4) / 100) : ''}" aria-label="${pL(o).uno} ${w + 1}"></td>`; }).join('')}</tr>`; }).join('')).join('')}
-  <tr class="tot"><td></td><td>Inversión ${pL(o).adj}</td><td class="n">${money(PL.total)}</td><td></td>${PL.sem.map(v => `<td class="n small">${v ? qty(v / 1e6) + 'M' : ''}</td>`).join('')}</tr>
+  <tr class="tot"><td></td><td>${CL ? 'Al comitente' : 'Inversión'} ${pL(o).adj}</td><td class="n">${money(PL.total)}</td><td></td>${PL.sem.map(v => `<td class="n small">${v ? qty(v / 1e6) + 'M' : ''}</td>`).join('')}</tr>
   <tr><td></td><td>Acumulado</td><td></td><td></td>${PL.acum.map(v => `<td class="n small">${pct(PL.total ? v / PL.total : 0, 0)}</td>`).join('')}</tr>
   </tbody></table></div><p class="small mute">Valores en % ${pL(o).por}. Montos en millones de pesos. Al cambiar entre semanas, quincenas y meses, los porcentajes se redistribuyen según los días de cada período.</p>`;
 };
@@ -657,12 +661,12 @@ docs.adicional = (o, n) => { const P = presu(o), x = P.adic.find(y => y.a.n === 
   <tr class="tot"><td></td><td colspan="4">Total adicional sin IVA</td><td class="n">${money(x.total)}</td></tr><tr><td></td><td colspan="4">IVA ${pct(S.params.iva, 0)}</td><td class="n">${money(x.total * S.params.iva)}</td></tr><tr class="tot"><td></td><td colspan="4">Total con IVA</td><td class="n">${money(x.total * (1 + S.params.iva))}</td></tr></tbody></table>
   <table style="margin-top:14px;max-width:420px;margin-left:auto"><tbody><tr><td>Presupuesto base</td><td class="n">${money(P.base.total)}</td></tr>${P.adic.filter(y => y.a.aprobado && y.a.n < a.n).map(y => `<tr><td>Adicional N° ${String(y.a.n).padStart(2, '0')} aprobado</td><td class="n">${money(y.total)}</td></tr>`).join('')}<tr><td>Este adicional</td><td class="n">${money(x.total)}</td></tr></tbody></table>
   <div class="firmas"><div>Dirección técnica</div><div>Aprobación del comitente</div></div>`; };
-docs.plan = o => { const PL = plan(o), W = o.semanas, P = PL.P;
-  return rotulo(o, 'Plan de trabajo y curva de inversión', `Inicio ${fDate(o.inicio)} · ${W} ${pL(o).pl}`) + `<h1>Plan de trabajo y curva de inversión</h1><div class="chart" data-chart="curva"></div>
-  <div class="legend"><span><i style="background:var(--plan)"></i>Inversión ${pL(o).adj}</span><span><i style="background:var(--plan);height:2px"></i>Acumulado plan</span>${PL.puntos.length ? '<span><i style="background:var(--brick)"></i>Certificado</span>' : ''}</div>
+docs.plan = (o, modo) => { const CL = modo === 'cliente', PL = plan(o, CL), W = o.semanas, P = PL.P, pv = PL.pv;
+  return rotulo(o, CL ? 'Plan de trabajo y curva de certificación' : 'Plan de trabajo y curva de inversión', `Inicio ${fDate(o.inicio)} · ${W} ${pL(o).pl}`) + `<h1>${CL ? 'Plan de trabajo y curva de certificación' : 'Plan de trabajo y curva de inversión'}</h1><div class="chart" data-chart="curva" data-modo="${CL ? 'cliente' : ''}"></div>
+  <div class="legend"><span><i style="background:var(--plan)"></i>Inversión ${pL(o).adj}</span><span><i style="background:var(--plan);height:2px"></i>Acumulado plan</span>${PL.puntos.length ? `<span><i style="background:var(--brick)"></i>${CL ? 'Certificados generales' : 'Certificado'}</span>` : ''}</div>
   <h2>Plan por rubro</h2><table><thead><tr><th>Rubro</th><th class="n">Monto</th><th style="width:60%">${pL(o).uno} 1 a ${W}</th></tr></thead><tbody>
-  ${P.porRubro.map(g => { const ws = Array(W).fill(0); g.rows.forEach(r => (r.it.plan || []).forEach((p, w) => { if (w < W) ws[w] += p * r.parc; })); const a = ws.findIndex(v => v > 0), b = W - 1 - [...ws].reverse().findIndex(v => v > 0);
-    return `<tr><td>${esc(g.r.nombre)}</td><td class="n">${money(g.total)}</td><td><div style="position:relative;height:12px;background:#eee"><div class="bar plan" style="position:absolute;height:12px;left:${a / W * 100}%;width:${(b - a + 1) / W * 100}%"></div></div></td></tr>`; }).join('')}</tbody></table>
+  ${P.porRubro.map(g => { const ws = Array(W).fill(0); g.rows.forEach(r => (r.it.plan || []).forEach((p, w) => { if (w < W) ws[w] += p * pv(r); })); const a = ws.findIndex(v => v > 0), b = W - 1 - [...ws].reverse().findIndex(v => v > 0);
+    return `<tr><td>${esc(g.r.nombre)}</td><td class="n">${money(sum(g.rows.map(pv)))}</td><td><div style="position:relative;height:12px;background:#eee"><div class="bar plan" style="position:absolute;height:12px;left:${a / W * 100}%;width:${(b - a + 1) / W * 100}%"></div></div></td></tr>`; }).join('')}</tbody></table>
   <h2>Inversión ${pL(o).por}</h2><table><thead><tr><th>${pL(o).uno}</th><th>Desde</th><th class="n">Inversión</th><th class="n">Acumulado</th><th class="n">% acum.</th></tr></thead><tbody>
   ${PL.sem.map((v, w) => `<tr><td>${w + 1}</td><td>${fDate(pIni(o, w))}</td><td class="n">${money(v)}</td><td class="n">${money(PL.acum[w])}</td><td class="n">${pct(PL.total ? PL.acum[w] / PL.total : 0)}</td></tr>`).join('')}</tbody></table>`; };
 const certDe = (o, n) => { const c = o.contratos.find(x => x.id === S.ui.contrato) || o.contratos[0]; return certChain(o, c).find(x => x.cert.n === n); };
@@ -822,7 +826,7 @@ views.documento = () => {
 
 /* ---------- Gráfico de curva de inversión ---------- */
 function drawCurva(el) {
-  const o = O(), PL = plan(o), W = o.semanas;
+  const o = O(), PL = plan(o, el.dataset.modo === 'cliente'), W = o.semanas;
   const draw = () => {
     const Wd = el.clientWidth, H = el.clientHeight; if (!Wd) return;
     const m = {l:Wd < 520 ? 44 : 64, r:Wd < 520 ? 34 : 44, t:16, b:30};
@@ -943,6 +947,7 @@ main.addEventListener('click', e => {
   else if (a === 'addInsumo') { snapshot(); S.insumos.unshift({cod:'N' + Date.now().toString(36).toUpperCase(), tipo:'Otros', desc:'Nuevo insumo', pres:1, u:'u', pu:0}); S.ui.qIns = ''; commit(); }
   else if (a === 'addIndice') { snapshot(); const l = S.indices[S.indices.length - 1]; const [y, m] = l.mes.split('-').map(Number); const d = new Date(y, m, 1); S.indices.push({mes:`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`, valor:l.valor}); commit(); }
   else if (a === 'xlsx') { const d = S.ui.doc; xlsx[d.type]?.(o, d.id); }
+  else if (a === 'vistaPlan') { S.ui.vistaPlan = b.dataset.v; queueRender(); }
   else if (a === 'vistaP') { S.ui.vistaP = b.dataset.v; queueRender(); }
   else if (a === 'newAdic') { snapshot(); o.adicionales ||= []; const n = (o.adicionales.at(-1)?.n || 0) + 1; o.adicionales.push({n, fecha:today(), titulo:'', aprobado:null}); addAdicItem(o, n); commit(); toast(`Adicional N° ${String(n).padStart(2, '0')} creado.`); }
   else if (a === 'addAdicItem') { snapshot(); addAdicItem(o, +b.dataset.n); commit(); }
