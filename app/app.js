@@ -345,14 +345,15 @@ views.apu = () => {
 
 views.presupuesto = () => {
   const o = O(), P = presu(o), oi = OI(), hasG = Object.keys(o.gastos).length > 0, L = !!o.bloqueo, dis = L ? 'disabled' : '';
-  const libre = L ? presu(o, true).base.total : 0, PB = P.base;
+  const libre = L ? presu(o, true).base.total : 0, PB = P.base, CL = S.ui.vistaP === 'cliente';
   const apuOpts = sel => `<option value="">Precio manual</option>${S.apus.map(a => `<option value="${esc(a.id)}" ${String(a.id) === String(sel) ? 'selected' : ''}>APU ${esc(a.id)} · ${esc(a.desc.slice(0, 40))}</option>`).join('')}`;
   return head('Cómputo y presupuesto', `${o.items.length} ítems en ${P.porRubro.length} rubros. Los precios vienen del análisis vinculado o se cargan a mano (materiales y mano de obra por separado).`,
-    `<button data-doc="presupuesto">Imprimir presupuesto</button><button class="ghost" data-act="csv" type="button">Copiar CSV</button>${L ? '' : '<button class="ghost" data-act="addItem" type="button">Agregar ítem</button>'}<button class="${L ? 'brick' : 'ghost'}" data-act="bloqueo" type="button" aria-pressed="${L}">${L ? '🔒 Desbloquear presupuesto' : 'Bloquear presupuesto'}</button>`) +
+    `<button data-doc="presupuesto" data-id="${CL ? 'cliente' : ''}">${CL ? 'Imprimir presupuesto al comitente' : 'Imprimir presupuesto'}</button><button class="ghost" data-act="csv" type="button">Copiar CSV</button>${L ? '' : '<button class="ghost" data-act="addItem" type="button">Agregar ítem</button>'}<button class="${L ? 'brick' : 'ghost'}" data-act="bloqueo" type="button" aria-pressed="${L}">${L ? '🔒 Desbloquear presupuesto' : 'Bloquear presupuesto'}</button>`) +
   (L ? `<div class="panel soft" style="margin-bottom:12px"><b>Presupuesto bloqueado el ${fDate(o.bloqueo.fecha)} por ${money(o.bloqueo.total)} sin IVA.</b> Los cambios de precios en insumos, jornales o análisis no lo modifican, y no se pueden editar cantidades ni precios. Contratos, certificados y curva usan estos precios.${Math.abs(libre - PB.total) > 1 ? ` <span class="small">Con los precios actuales el base daría ${money(libre)} (${libre > PB.total ? '+' : ''}${pct(libre / PB.total - 1, 1)}).</span>` : ''}</div>` : '') +
   `<div class="grid-f"><label class="f">Obra<input class="txt" data-set="${P_('nombre')}" value="${esc(o.nombre)}"></label><label class="f">Comitente<input class="txt" data-set="${P_('comitente')}" value="${esc(o.comitente)}"></label>
    <label class="f">Ubicación<input class="txt" data-set="${P_('ubicacion')}" value="${esc(o.ubicacion)}"></label><label class="f">Superficie (m²)${numIn(P_('sup'), o.sup)}</label></div>
-  <div class="scroll" style="max-height:70vh"><table><thead><tr><th>N°</th><th>Ítem</th><th>U.</th><th class="n">Cómputo</th><th>Análisis</th><th class="n">P.U. material</th><th class="n">P.U. mano de obra</th><th class="n">Parcial</th><th class="n">Incid.</th>${hasG ? '<th class="n">Gasto real</th><th class="n">Desvío</th>' : ''}</tr></thead><tbody>
+  <div class="tools" role="group" aria-label="Vista del presupuesto" style="margin:4px 0 10px"><button type="button" data-act="vistaP" data-v="base" class="${CL ? 'ghost' : ''}" aria-pressed="${!CL}">Costo (base)</button><button type="button" data-act="vistaP" data-v="cliente" class="${CL ? '' : 'ghost'}" aria-pressed="${CL}">Al comitente (con índices)</button></div>
+  ${CL ? clienteTabla(o, P) : `<div class="scroll" style="max-height:70vh"><table><thead><tr><th>N°</th><th>Ítem</th><th>U.</th><th class="n">Cómputo</th><th>Análisis</th><th class="n">P.U. material</th><th class="n">P.U. mano de obra</th><th class="n">Parcial</th><th class="n">Incid.</th>${hasG ? '<th class="n">Gasto real</th><th class="n">Desvío</th>' : ''}</tr></thead><tbody>
   ${PB.porRubro.map(g => `<tr class="rub"><td>${esc(g.r.cod)}</td><td colspan="6">${esc(g.r.nombre)}</td><td class="n">${money(g.total)}</td><td class="n">${pct(PB.total ? g.total / PB.total : 0)}</td>${hasG ? '<td></td><td></td>' : ''}</tr>` +
     g.rows.map(r => { const i = o.items.indexOf(r.it), gs = o.gastos[r.it.cod], gr = gs ? (gs.mat || 0) + (gs.mo || 0) : 0;
       return `<tr><td>${esc(r.it.cod)}</td><td><input class="txt" data-set="${P_('items', i, 'desc')}" value="${esc(r.it.desc)}" ${dis}>${r.it.nota ? `<span class="tag warn" title="${esc(r.it.nota)}">ampliado</span>` : ''}</td><td>${esc(r.it.u)}</td>
@@ -363,8 +364,8 @@ views.presupuesto = () => {
   <tr class="tot"><td></td><td colspan="6">${o.adicionales?.length ? 'Presupuesto base sin IVA' : 'Total sin IVA'}</td><td class="n">${money(PB.total)}</td><td class="n">100 %</td>${hasG ? `<td class="n">${money(sum(Object.values(o.gastos).map(g => (g.mat || 0) + (g.mo || 0))))}</td><td></td>` : ''}</tr>
   <tr><td></td><td colspan="6">IVA ${pct(S.params.iva, 0)}</td><td class="n">${money(PB.total * S.params.iva)}</td><td></td>${hasG ? '<td></td><td></td>' : ''}</tr>
   <tr class="tot"><td></td><td colspan="6">Total con IVA</td><td class="n">${money(PB.total * (1 + S.params.iva))}</td><td></td>${hasG ? '<td></td><td></td>' : ''}</tr>
-  </tbody></table></div>
-  ${hasG ? '<p class="small mute">Gasto real: compras y mano de obra registradas en la hoja "presupuesto vs gastos".</p>' : ''}
+  </tbody></table></div>`}
+  ${hasG && !CL ? '<p class="small mute">Gasto real: compras y mano de obra registradas en la hoja "presupuesto vs gastos".</p>' : ''}
   ${adicionalesHtml(o, P, apuOpts)}
   <h3 style="margin-top:18px">Observaciones del presupuesto</h3><textarea data-set="${P_('obsText')}" data-t="lines">${esc((o.obs || []).join('\n'))}</textarea>`;
 };
@@ -372,6 +373,32 @@ views.presupuesto = () => {
 function addAdicItem(o, n) {
   const r = o.rubros[o.rubros.length - 1] || (o.rubros.push({cod:'1', nombre:'General'}), o.rubros[0]), k = o.items.filter(i => i.adic === n).length + 1;
   o.items.push({cod:`A${n}.${k}`, rubro:r.cod, adic:n, desc:'Nuevo ítem adicional', u:'gl', q:1, apu:null, pumat:0, pumo:0, plan:Array(o.semanas).fill(0)});
+}
+// Presupuesto al comitente: base × índice del estudio, frente al costo contratado (indicador de margen por rubro e ítem)
+function costoItem(o, r) {
+  const c = o.contratos.find(x => x.rubros.includes(r.it.rubro));
+  if (!c) return {pu:r.pu, contratado:false};
+  return {pu:precioContrato(c, r) + (c.tipo === 'MO' ? r.pumat : 0), contratado:true};
+}
+function clienteFilas(o, P) {
+  return o.rubros.map(rb => { const ls = P.rows.filter(r => r.it.rubro === rb.cod).map(r => { const k = coefCliente(o, r.it), q = r.it.q || 0, co = costoItem(o, r);
+      return {r, k, q, puC:r.pu * k, parcC:r.pu * k * q, costo:co.pu * q, contratado:co.contratado}; });
+    const t = sum(ls.map(l => l.parcC)), c = sum(ls.map(l => l.costo)), b = sum(ls.map(l => l.r.parc));
+    return {rb, ls, total:t, costo:c, base:b}; }).filter(g => g.ls.length);
+}
+const margenTd = (venta, costo) => { const m = venta - costo, pc = venta ? m / venta : 0; return `<td class="n">${money(m)}</td><td class="n ${venta && pc < 0.05 ? 'over' : ''}">${venta ? pct(pc, 1) : ''}</td>`; };
+function clienteTabla(o, P) {
+  const K = o.indCliente || {}, G = clienteFilas(o, P), T = sum(G.map(g => g.total)), C = sum(G.map(g => g.costo)), B = sum(G.map(g => g.base));
+  const mapR = P_('indCliente', 'rubros'), mapI = P_('indCliente', 'items');
+  return `<div class="panel soft" style="margin-bottom:10px"><div class="grid-f" style="margin:0;align-items:end"><label class="f" style="max-width:220px">Índice general al comitente${numIn(P_('indCliente', 'general'), K.general ?? 1)}</label>
+  <div class="small">El índice multiplica el precio base: 1,15 = 15 % más. Se puede fijar por rubro (fila gris) o por ítem; vacío toma el de arriba. <b>Costo</b> es lo contratado con el índice de cada contratista (o el precio base si el rubro no tiene contrato). El <b>margen</b> en rojo marca lo que queda por debajo del 5 %. Es el mismo índice que usa el certificado general.</div></div></div>
+  <div class="scroll" style="max-height:70vh"><table><thead><tr><th>N°</th><th>Ítem</th><th>U.</th><th class="n">Cantidad</th><th class="n">P.U. base</th><th class="n">Índice</th><th class="n">P.U. comitente</th><th class="n">Parcial comitente</th><th class="n">Costo</th><th class="n">Margen</th><th class="n">Margen %</th></tr></thead><tbody>
+  ${G.map(g => `<tr class="rub"><td>${esc(g.rb.cod)}</td><td colspan="4">${esc(g.rb.nombre)}</td><td class="n">${coefIn(mapR, g.rb.cod, K.rubros?.[g.rb.cod], K.general ?? 1)}</td><td class="n small">${g.base ? coefTxt(g.total / g.base) : ''}</td><td class="n">${money(g.total)}</td><td class="n">${money(g.costo)}</td>${margenTd(g.total, g.costo)}</tr>` +
+    g.ls.map(l => `<tr><td>${esc(l.r.it.cod)}</td><td>${esc(l.r.it.desc)}${l.r.it.adic ? ' <span class="tag">adicional</span>' : ''}${l.contratado ? '' : ' <span class="tag warn" title="Sin contrato: costo a precio base">sin contrato</span>'}</td><td>${esc(l.r.it.u)}</td><td class="n">${qty(l.q)}</td><td class="n">${money2(l.r.pu)}</td>
+      <td class="n">${coefIn(mapI, l.r.it.cod, K.items?.[l.r.it.cod], K.rubros?.[g.rb.cod] ?? K.general ?? 1)}</td><td class="n">${money2(l.puC)}</td><td class="n">${money(l.parcC)}</td><td class="n">${money(l.costo)}</td>${margenTd(l.parcC, l.costo)}</tr>`).join('')).join('')}
+  <tr class="tot"><td></td><td colspan="5">Total al comitente sin IVA</td><td class="n small">${B ? coefTxt(T / B) : ''}</td><td class="n">${money(T)}</td><td class="n">${money(C)}</td>${margenTd(T, C)}</tr>
+  <tr><td></td><td colspan="6">IVA ${pct(S.params.iva, 0)}</td><td class="n">${money(T * S.params.iva)}</td><td colspan="3"></td></tr>
+  <tr class="tot"><td></td><td colspan="6">Total con IVA</td><td class="n">${money(T * (1 + S.params.iva))}</td><td colspan="3"></td></tr></tbody></table></div>`;
 }
 function adicionalesHtml(o, P, apuOpts) {
   const L = !!o.bloqueo;
@@ -613,7 +640,9 @@ function pie(x, ci) {
 
 /* ---------- Documentos imprimibles ---------- */
 const docs = {general: docGeneral};
-docs.presupuesto = o => { const PP = presu(o), P = {...PP.base, iva:PP.base.total * S.params.iva};
+docs.presupuesto = (o, modo) => { const PP = presu(o); let P = {...PP.base, iva:PP.base.total * S.params.iva};
+  if (modo === 'cliente') { const G = clienteFilas(o, PP), rows = G.flatMap(g => g.ls.map(l => ({...l.r, pu:l.puC, parc:l.parcC}))), total = sum(G.map(g => g.total));
+    P = {rows, total, iva:total * S.params.iva, porRubro:G.map(g => ({r:g.rb, total:g.total, rows:rows.filter(r => r.it.rubro === g.rb.cod)}))}; }
   return rotulo(o, 'Presupuesto de obra', `Fecha base de precios: ${fDate(o.fechaPresu)}`) + `<h1>Presupuesto</h1>
   <table><thead><tr><th>N°</th><th>Designación</th><th>U.</th><th class="n">Cantidad</th><th class="n">Precio unitario</th><th class="n">Parcial</th><th class="n">Incid.</th></tr></thead><tbody>
   ${P.porRubro.map(g => `<tr class="rub"><td>${esc(g.r.cod)}</td><td colspan="4">${esc(g.r.nombre)}</td><td class="n">${money(g.total)}</td><td class="n">${pct(P.total ? g.total / P.total : 0)}</td></tr>` + g.rows.map(r => `<tr><td>${esc(r.it.cod)}</td><td>${esc(r.it.desc)}</td><td>${esc(r.it.u)}</td><td class="n">${qty(r.it.q)}</td><td class="n">${money2(r.pu)}</td><td class="n">${money(r.parc)}</td><td class="n">${pct(P.total ? r.parc / P.total : 0, 2)}</td></tr>`).join('')).join('')}
@@ -836,6 +865,7 @@ main.addEventListener('click', e => {
   else if (a === 'addJornal') { snapshot(); const n = S.jornales.filter(j => j.cod.startsWith('MOC')).length + 1; S.jornales.push({...MOC, cod:'MOC' + n, desc:'Contratista ' + n + ' (presupuesto global)'}); commit(); }
   else if (a === 'addInsumo') { snapshot(); S.insumos.unshift({cod:'N' + Date.now().toString(36).toUpperCase(), tipo:'Otros', desc:'Nuevo insumo', pres:1, u:'u', pu:0}); S.ui.qIns = ''; commit(); }
   else if (a === 'addIndice') { snapshot(); const l = S.indices[S.indices.length - 1]; const [y, m] = l.mes.split('-').map(Number); const d = new Date(y, m, 1); S.indices.push({mes:`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`, valor:l.valor}); commit(); }
+  else if (a === 'vistaP') { S.ui.vistaP = b.dataset.v; queueRender(); }
   else if (a === 'newAdic') { snapshot(); o.adicionales ||= []; const n = (o.adicionales.at(-1)?.n || 0) + 1; o.adicionales.push({n, fecha:today(), titulo:'', aprobado:null}); addAdicItem(o, n); commit(); toast(`Adicional N° ${String(n).padStart(2, '0')} creado.`); }
   else if (a === 'addAdicItem') { snapshot(); addAdicItem(o, +b.dataset.n); commit(); }
   else if (a === 'aprobarAdic') { snapshot(); const ad = o.adicionales.find(x => x.n === +b.dataset.n);
