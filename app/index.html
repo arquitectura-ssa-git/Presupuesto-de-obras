@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Presupuesto de Obra</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400;62..125,600;62..125,800&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="side no-print">
+    <div class="brand">
+      <span class="mark" aria-hidden="true"><svg viewBox="0 0 32 32"><rect x="2" y="18" width="12" height="12" fill="currentColor"/><rect x="16" y="10" width="14" height="20" fill="currentColor" opacity=".55"/><rect x="9" y="2" width="12" height="14" fill="currentColor" opacity=".8"/></svg></span>
+      <span>Presupuesto<br><b>de Obra</b></span>
+    </div>
+    <label class="obra-sel">Obra
+      <select id="obraSel"></select>
+    </label>
+    <nav id="nav" class="nav">
+      <a href="#inicio">Resumen</a>
+      <a href="#insumos">Insumos y jornales</a>
+      <a href="#apu">Análisis de precios</a>
+      <a href="#presupuesto">Cómputo y presupuesto</a>
+      <a href="#plan">Plan y curva de inversión</a>
+      <a href="#compras">Compras anticipadas</a>
+      <a href="#pliego">Pliego para cotizar</a>
+      <a href="#contratos">Contratos y órdenes</a>
+      <a href="#certificados">Mediciones y certificados</a>
+    </nav>
+    <div class="side-foot">
+      <button id="undoBtn" class="ghost" type="button">Deshacer</button>
+      <button id="menuBtn" class="ghost" type="button">Datos…</button>
+    </div>
+  </aside>
+  <main id="main" class="main" tabindex="-1">
+    <p class="loading">Cargando datos de las planillas…</p>
+  </main>
+</div>
+<div id="modal" class="modal" hidden></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script src="seed.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

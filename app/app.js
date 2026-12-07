@@ -1,0 +1,649 @@
+/* Presupuesto de Obra – maqueta funcional.
+   Modelo encadenado: insumos/jornales → análisis de precios (APU) → cómputo → presupuesto →
+   plan de trabajo + curva de inversión → contratos por rubro → mediciones y certificados → compras. */
+{
+const KEY = 'pdo-v1';
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmM = new Intl.NumberFormat('es-AR', {style:'currency', currency:'ARS', maximumFractionDigits:0});
+const fmM2 = new Intl.NumberFormat('es-AR', {style:'currency', currency:'ARS', maximumFractionDigits:2});
+const fmQ = new Intl.NumberFormat('es-AR', {maximumFractionDigits:2});
+const money = n => fmM.format(Math.round(n || 0));
+const money2 = n => fmM2.format(n || 0);
+const qty = n => fmQ.format(n || 0);
+const pct = (n, d = 1) => ((n || 0) * 100).toLocaleString('es-AR', {maximumFractionDigits:d, minimumFractionDigits:d}) + ' %';
+const inNum = n => (n === '' || n == null) ? '' : Number(n).toLocaleString('es-AR', {maximumFractionDigits:4, useGrouping:false});
+const parseNum = s => { s = String(s).trim().replace(/\s|\$|%/g, ''); if (!s) return 0; if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.'); const n = parseFloat(s); return isFinite(n) ? n : 0; };
+const sum = a => a.reduce((x, y) => x + (y || 0), 0);
+const pDate = s => { const [y, m, d] = String(s).split('-').map(Number); return new Date(y, (m || 1) - 1, d || 1); };
+const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const fDate = s => s ? pDate(s).toLocaleDateString('es-AR', {day:'2-digit', month:'2-digit', year:'numeric'}) : '';
+const addDays = (s, n) => { const d = pDate(s); d.setDate(d.getDate() + n); return iso(d); };
+const today = () => iso(new Date());
+const MESES = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+
+/* ---------- Estado inicial a partir de las planillas ---------- */
+const INDICES_AYC = [ // Valor m² de construcción, revista AyC Tucumán nov-2026 (referencia para redeterminación)
+  ['2025-08',1545603],['2025-09',1571997],['2025-10',1609629],['2025-11',1647504],['2025-12',1691604],
+  ['2026-01',1721474],['2026-02',1760235],['2026-03',1799970],['2026-04',1856103],['2026-05',1898806],
+  ['2026-06',1940783],['2026-07',1989150],['2026-08',2075374],['2026-09',2177495],['2026-10',2177795]];
+
+function planUniforme(W, a, b) { const p = Array(W).fill(0); const n = b - a + 1; for (let w = a; w <= b; w++) p[w - 1] = Math.round(1e4 / n) / 1e4; const d = 1 - sum(p); p[b - 1] = Math.round((p[b - 1] + d) * 1e4) / 1e4; return p; }
+
+function fromSeed() {
+  const R = window.SEED_RAW;
+  const s = {
+    params: {...R.params, anticipoCompraDias: 7},
+    jornales: R.jornales.map(j => ({...j})),
+    insumos: R.insumos.map(i => ({...i})),
+    apus: R.apus.map(a => JSON.parse(JSON.stringify(a))),
+    pliego: R.pliego,
+    indices: INDICES_AYC.map(([mes, valor]) => ({mes, valor})),
+    obras: [], obraId: 'prc', ui: {}
+  };
+  // Obra 1: Casa PRC (planilla de certificados 00–07)
+  const W = 28;
+  const rangos = {'1':[1,2],'2':[1,4],'3':[6,20],'5':[14,22],'8':[16,24],'9':[20,26],'10':[20,28],'11':[18,24],'29':[1,28],'30':[1,10],'31':[2,12],'32':[12,14]};
+  const prc = {
+    id:'prc', nombre:'Casa PRC – Country San Pablo', etapa:'1° etapa', comitente:'Comitente Casa PRC',
+    ubicacion:'Country San Pablo, Tucumán', sup:506.76, fechaPresu:'2026-07-01', inicio:'2026-08-17', semanas:W,
+    rubros: R.raw.rubrosPRC.map(r => ({...r})),
+    items: R.raw.itemsPRC.map(i => ({...i, apu:null, plan: planUniforme(W, ...(rangos[i.rubro] || [1, W]))})),
+    contratos: [{id:'C1', nombre:'Contrato de mano de obra – 1° etapa', contratista:'Contratista principal', cuit:'', tipo:'MO',
+      rubros: R.raw.rubrosPRC.map(r => r.cod), fondoReparo:0.05, anticipo:0, plazoDias:196, fecha:'2026-08-17',
+      modalidad:'Unidad de medida', pago:'Certificados quincenales por avance medido, pago a 7 días de aprobado.',
+      redet:{activa:false, base:'2026-08'}}],
+    certificados: R.raw.certificados.map(c => ({...c, actualizacion:0})),
+    ordenes: [{n:1, contrato:'C1', fecha:'2026-11-23', titulo:'Vigas y losa nivel ±0,00 a 3,30',
+      items:['3.8','3.10'], plazoDias:21, obs:'Ejemplo de orden de trabajo generada desde el contrato.'}],
+    compras:{}, gastos:{}, specs:{},
+    obs:['Contrato de mano de obra: los materiales los provee el comitente.','Precios sin IVA.','Planilla de certificados original: 07_CONTRATISTA CERTIF N°07_201126.xlsx'],
+    planEjemplo:true
+  };
+  // Obras 2 y 3: hoja "Presupuesto OPC3 PB" del análisis de precios
+  const desdePlanilla = (id, nombre, raw, inicio, obs) => {
+    const rubros = []; const rIdx = {};
+    const items = raw.map(r => {
+      const k = r.rubro.toLowerCase();
+      if (!rIdx[k]) { rIdx[k] = String(rubros.length + 1); rubros.push({cod:rIdx[k], nombre:r.rubro}); }
+      return {rubro:rIdx[k], desc:r.desc, u:r.u, q:r.q, apu:r.apu, pumat:0, pumo:0, plan:r.plan.map(Number)};
+    });
+    const cnt = {};
+    items.sort((a, b) => a.rubro - b.rubro).forEach(it => { cnt[it.rubro] = (cnt[it.rubro] || 0) + 1; it.cod = `${it.rubro}.${cnt[it.rubro]}`; });
+    return {id, nombre, etapa:'', comitente:'Cliente', ubicacion:'San Miguel de Tucumán', sup:0, fechaPresu:inicio, inicio, semanas:3,
+      rubros, items, contratos:[], certificados:[], ordenes:[], compras:{}, gastos:{}, specs:{}, obs};
+  };
+  const obsBano = ['Los precios no incluyen IVA.','Los precios incluyen materiales y mano de obra.','Plazo de entrega: 21 días.','Se unifican los baños existentes.'];
+  const bano = desdePlanilla('bano', 'Reforma de baños – Opción 1', R.raw.obraBano, '2021-08-30', obsBano);
+  for (const [apu, g] of Object.entries(R.gastosBano)) {
+    const it = bano.items.find(i => i.apu == apu); if (!it) continue;
+    bano.gastos[it.cod] = {pic: g.pic ?? '', mat: g.comprado || 0, mo: g.mo || 0, estado: g.deposito === 'stock' ? 'En depósito' : (g.comprado ? 'Comprado' : '')};
+  }
+  const aa = desdePlanilla('aa', 'Mover cuarto de limpieza y AA – PB', R.raw.obraAA, '2021-09-13', ['Los precios no incluyen IVA.','Plazo de entrega: 21 días.']);
+  s.obras.push(prc, bano, aa);
+  return s;
+}
+
+let S; const hist = [];
+function load() {
+  try { const t = localStorage.getItem(KEY); if (t) { const v = JSON.parse(t); if (v && v.obras) return v; } } catch (e) {}
+  return fromSeed();
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+function snapshot() { hist.push(JSON.stringify(S)); if (hist.length > 40) hist.shift(); }
+function commit() { save(); queueRender(); }
+function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('show'), 2600); }
+
+/* ---------- Cálculo ---------- */
+const O = () => S.obras.find(o => o.id === S.obraId) || S.obras[0];
+const OI = () => S.obras.indexOf(O());
+const insIdx = () => Object.fromEntries(S.insumos.map(i => [i.cod, i]));
+const apuIdx = () => Object.fromEntries(S.apus.map(a => [String(a.id), a]));
+const jornalHora = j => (j?.basico || 0) * (1 + (S.params.cargasSociales || 0));
+const factorK = () => { const P = S.params; return (1 + P.gg) * (1 + P.gf) * (1 + P.beneficio) * (1 + P.impuestos); };
+
+function apuCalc(a, II = insIdx()) {
+  const P = S.params, inc = P.incremento || 1;
+  const J = Object.fromEntries(S.jornales.map(j => [j.cod, j]));
+  const mat = a.mat.map(l => { const i = II[l.cod]; const pu = (i?.pu || 0) * inc; return {...l, desc:i?.desc || l.cod, u:i?.u || '', pu, parc:pu * l.cc}; });
+  const mo = a.mo.map(l => { const j = J[l.cod], i = j ? null : II[l.cod]; const pu = (j ? jornalHora(j) : (i?.pu || 0)) * inc; return {...l, desc:j?.desc || i?.desc || l.cod, u:j ? 'hs' : (i?.u || ''), pu, parc:pu * l.cc}; });
+  const eq = sum(a.eq.map(e => e.monto * inc));
+  const cm = sum(mat.map(l => l.parc)), cmo = sum(mo.map(l => l.parc)), costo = cm + cmo + eq;
+  const g = costo * P.gg, f = (costo + g) * P.gf, b = (costo + g + f) * P.beneficio, t = (costo + g + f + b) * P.impuestos;
+  const k = factorK();
+  return {mat, mo, eq, cm, cmo, costo, g, f, b, t, k, pu:costo + g + f + b + t, pumat:cm * k, pumo:(cmo + eq) * k};
+}
+function precioItem(it, A, II) {
+  if (it.apu != null && A[String(it.apu)]) { const c = apuCalc(A[String(it.apu)], II); return {pumat:c.pumat, pumo:c.pumo, pu:c.pu, desdeApu:true}; }
+  return {pumat:it.pumat || 0, pumo:it.pumo || 0, pu:(it.pumat || 0) + (it.pumo || 0), desdeApu:false};
+}
+function presu(o = O()) {
+  const A = apuIdx(), II = insIdx();
+  const rows = o.items.map(it => { const p = precioItem(it, A, II); return {it, ...p, parc:p.pu * (it.q || 0), parcMat:p.pumat * (it.q || 0), parcMo:p.pumo * (it.q || 0)}; });
+  const total = sum(rows.map(r => r.parc));
+  const porRubro = o.rubros.map(r => { const rr = rows.filter(x => x.it.rubro === r.cod); return {r, rows:rr, total:sum(rr.map(x => x.parc))}; }).filter(x => x.rows.length);
+  return {rows, total, porRubro, mat:sum(rows.map(r => r.parcMat)), mo:sum(rows.map(r => r.parcMo)), iva:total * S.params.iva};
+}
+function plan(o = O()) {
+  const P = presu(o), W = o.semanas;
+  const sem = Array(W).fill(0);
+  P.rows.forEach(r => (r.it.plan || []).forEach((p, w) => { if (w < W) sem[w] += r.parc * (p || 0); }));
+  let ac = 0; const acum = sem.map(v => ac += v);
+  const real = Array(W).fill(null); const certs = [];
+  for (const c of o.contratos) for (const x of certChain(o, c)) certs.push(x);
+  certs.sort((a, b) => a.cert.fecha < b.cert.fecha ? -1 : 1);
+  let racc = 0; const puntos = certs.map(x => { racc += x.subtotal; const w = Math.max(0, (pDate(x.cert.fecha) - pDate(o.inicio)) / 864e5 / 7); return {w, v:racc, cert:x.cert}; });
+  return {P, sem, acum, total:P.total, puntos, real};
+}
+function precioContrato(c, r) { return c.tipo === 'MO' ? r.pumo : r.pu; }
+function contratoRows(o, c, P = presu(o)) { return P.rows.filter(r => c.rubros.includes(r.it.rubro)); }
+function montoContrato(o, c, P) { return sum(contratoRows(o, c, P).map(r => precioContrato(c, r) * (r.it.q || 0))); }
+function indiceMes(mes) { const xs = S.indices.filter(i => i.mes <= mes).sort((a, b) => a.mes < b.mes ? 1 : -1); return xs[0]?.valor || 0; }
+function certChain(o, c) {
+  const P = presu(o), rows = contratoRows(o, c, P), monto = montoContrato(o, c, P);
+  const list = o.certificados.filter(x => x.contrato === c.id).sort((a, b) => a.n - b.n);
+  let prev = {}, acumPesos = {}, anticipoDesc = 0, acumSub = 0, acumFondo = 0;
+  const anticipoMonto = (c.anticipo || 0) * monto;
+  return list.map((cert, k) => {
+    let sub = 0, over = [];
+    const lines = rows.map(r => {
+      const cod = r.it.cod, q = r.it.q || 0;
+      const pu = cert.precios?.[cod] ?? precioContrato(c, r);
+      const acumQ = cert.medicion[cod] || 0, antQ = prev[cod] || 0, actQ = acumQ - antQ;
+      const act = actQ * pu, ant = acumPesos[cod] || 0;
+      if (acumQ - q > Math.max(1e-6, q * 1e-6)) over.push(cod);
+      sub += act;
+      return {r, cod, q, pu, antQ, actQ, acumQ, ant, act, acum:ant + act};
+    });
+    lines.forEach(l => { acumPesos[l.cod] = l.acum; });
+    prev = cert.medicion;
+    let redPct = cert.actualizacion || 0;
+    if (c.redet?.activa) { const b = indiceMes(c.redet.base), v = indiceMes(cert.fecha.slice(0, 7)); redPct = b ? v / b - 1 : 0; }
+    const red = sub * redPct, base = sub + red;
+    const fondo = -base * (c.fondoReparo || 0);
+    const desc = Math.min(anticipoMonto - anticipoDesc, (c.anticipo || 0) * sub);
+    anticipoDesc += desc; acumSub += sub; acumFondo += fondo;
+    return {cert, lines, subtotal:sub, redPct, red, fondo, anticipoDesc:-desc, saldoAnticipo:anticipoMonto - anticipoDesc,
+      total:base + fondo - desc, acumSub, acumFondo, monto, over, ultimo:k === list.length - 1, contrato:c};
+  });
+}
+function compras(o = O()) {
+  const A = apuIdx(), II = insIdx(), m = {};
+  for (const it of o.items) {
+    const a = it.apu != null && A[String(it.apu)]; if (!a) continue;
+    const w0 = (it.plan || []).findIndex(p => p > 0);
+    for (const l of a.mat) {
+      const i = II[l.cod]; if (!i) continue;
+      const x = m[l.cod] ||= {ins:i, q:0, semana:99, items:[]};
+      x.q += l.cc * (it.q || 0); x.semana = Math.min(x.semana, w0 < 0 ? 0 : w0); x.items.push(it.cod);
+    }
+  }
+  const inc = S.params.incremento || 1;
+  return Object.values(m).map(x => {
+    const pres = x.ins.pres > 0 ? x.ins.pres : 1;
+    const necesidad = addDays(o.inicio, x.semana * 7);
+    return {...x, pres, envases:Math.ceil(x.q / pres - 1e-9), costo:x.q * x.ins.pu * inc, necesidad,
+      comprarAntes:addDays(necesidad, -(S.params.anticipoCompraDias || 0)), estado:o.compras[x.ins.cod]?.estado || 'Pendiente'};
+  }).sort((a, b) => a.semana - b.semana || b.costo - a.costo);
+}
+
+/* ---------- Alertas ---------- */
+function alertas(o = O()) {
+  const out = [], P = presu(o);
+  if (!S.params.cargasSociales) out.push(['warn', 'Las cargas sociales están en 0 %: los jornales de los análisis no incluyen cargas (la planilla original también). Revisalo en Insumos y jornales.']);
+  const sinPrecio = P.rows.filter(r => !r.pu);
+  if (sinPrecio.length) out.push(['warn', `${sinPrecio.length} ítems sin precio (${sinPrecio.slice(0, 4).map(r => r.it.cod).join(', ')}${sinPrecio.length > 4 ? '…' : ''}).`]);
+  const malPlan = o.items.filter(i => i.q && Math.abs(sum(i.plan || []) - 1) > 0.005);
+  if (malPlan.length) out.push(['warn', `${malPlan.length} ítems con plan de trabajo que no suma 100 %.`]);
+  for (const c of o.contratos) for (const x of certChain(o, c)) {
+    if (x.over.length) out.push(['bad', `Certificado N° ${String(x.cert.n).padStart(2, '0')}: ítems por encima del 100 % (${x.over.join(', ')}).`]);
+    if (x.cert.subtotalHoja != null && Math.abs(x.subtotal - x.cert.subtotalHoja) > 1)
+      out.push(['bad', `Certificado N° ${String(x.cert.n).padStart(2, '0')}: la planilla original certificó ${money(x.cert.subtotalHoja)} y la medición encadenada da ${money(x.subtotal)} (diferencia ${money(x.cert.subtotalHoja - x.subtotal)}).`]);
+  }
+  const ext = o.items.filter(i => i.nota);
+  if (ext.length) out.push(['warn', `Ítems ${ext.map(i => i.cod).join(' y ')}: la planilla los reinició a 0 % y los volvió a certificar. Se modelaron como ampliación de cómputo; confirmá que no sea un doble pago.`]);
+  return out;
+}
+
+/* ---------- Vistas ---------- */
+const views = {};
+let observers = [];
+function rotulo(o, titulo, extra = '') {
+  return `<div class="rotulo"><div><span class="k">Obra</span><span class="t">${esc(o.nombre)}</span><br>${esc(o.ubicacion)}${o.etapa ? ' · ' + esc(o.etapa) : ''}</div>
+  <div><span class="k">Documento</span><b>${esc(titulo)}</b>${extra ? '<br>' + extra : ''}</div>
+  <div><span class="k">Comitente</span>${esc(o.comitente)}<br><span class="k">Fecha</span>${fDate(today())}</div></div>`;
+}
+function head(t, sub, tools = '') { return `<div class="head"><div><h1>${t}</h1>${sub ? `<p class="sub">${sub}</p>` : ''}</div><div class="tools no-print">${tools}</div></div>`; }
+const P_ = (...k) => ['obras', OI(), ...k].join('.');
+const numIn = (path, v, cls = 'num', extra = '') => `<input class="${cls}" inputmode="decimal" data-set="${path}" data-t="${cls === 'pct' ? 'pct' : 'num'}" value="${esc(cls === 'pct' ? inNum(Math.round((v || 0) * 1e6) / 1e4) : inNum(v))}" ${extra}>`;
+
+views.inicio = () => {
+  const o = O(), PL = plan(o), P = PL.P;
+  const cs = o.contratos.flatMap(c => certChain(o, c));
+  const certAcum = sum(cs.map(x => x.subtotal)), fondo = sum(cs.map(x => x.fondo));
+  const contratado = sum(o.contratos.map(c => montoContrato(o, c, P)));
+  const gastoReal = sum(Object.values(o.gastos).map(g => (g.mat || 0) + (g.mo || 0)));
+  const al = alertas(o);
+  return head(esc(o.nombre), `${esc(o.ubicacion)}${o.sup ? ` · ${qty(o.sup)} m²` : ''} · inicio ${fDate(o.inicio)} · ${o.semanas} semanas`,
+    `<button data-doc="presupuesto">Imprimir presupuesto</button><button class="ghost" data-doc="plan">Imprimir plan y curva</button>`) +
+  `<div class="figs">
+    <div class="fig-n"><div class="l">Presupuesto sin IVA</div><div class="v">${money(P.total)}</div><div class="d">${o.sup ? money(P.total / o.sup) + ' por m²' : `con IVA ${money(P.total + P.iva)}`}</div></div>
+    <div class="fig-n"><div class="l">Materiales / mano de obra</div><div class="v">${pct(P.total ? P.mat / P.total : 0, 0)} / ${pct(P.total ? P.mo / P.total : 0, 0)}</div><div class="d">${money(P.mat)} · ${money(P.mo)}</div></div>
+    ${o.contratos.length ? `<div class="fig-n"><div class="l">Certificado acumulado</div><div class="v">${money(certAcum)}</div><div class="d">${pct(contratado ? certAcum / contratado : 0)} de ${money(contratado)} contratado</div></div>
+    <div class="fig-n"><div class="l">Fondo de reparo retenido</div><div class="v">${money(-fondo)}</div><div class="d">${cs.length} certificados emitidos</div></div>` :
+    `<div class="fig-n"><div class="l">Gasto real registrado</div><div class="v">${money(gastoReal)}</div><div class="d">${pct(P.total ? gastoReal / P.total : 0)} del presupuesto</div></div>`}
+  </div>
+  <div class="cols cols-21">
+    <section><h3>Curva de inversión: plan${PL.puntos.length ? ' contra certificado' : ''}</h3>
+      <div class="chart" data-chart="curva"></div>
+      <div class="legend"><span><i style="background:var(--plan)"></i>Inversión semanal planificada</span><span><i style="background:var(--plan);height:2px"></i>Acumulado plan</span>${PL.puntos.length ? '<span><i style="background:var(--brick)"></i>Acumulado certificado</span>' : ''}</div>
+      ${o.planEjemplo ? '<p class="small mute">El plan de esta obra es un ejemplo armado por rubro; los certificados son los reales de la planilla.</p>' : ''}
+    </section>
+    <section><h3>Para revisar</h3>
+      <ul class="alerts">${al.length ? al.map(([k, t]) => `<li class="${k}">${esc(t)}</li>`).join('') : '<li class="ok">Sin observaciones.</li>'}</ul>
+      <h3 style="margin-top:18px">Incidencia por rubro</h3>
+      ${P.porRubro.slice().sort((a, b) => b.total - a.total).slice(0, 8).map(x => `<div class="small" style="display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) auto;gap:8px;align-items:center;margin:4px 0"><span>${esc(x.r.nombre)}</span><div class="bar plan" style="width:${P.total ? x.total / P.total * 100 : 0}%"></div><span class="n">${pct(P.total ? x.total / P.total : 0)}</span></div>`).join('')}
+    </section>
+  </div>`;
+};
+
+views.insumos = () => {
+  const P = S.params, q = (S.ui.qIns || '').toLowerCase();
+  const usos = {}; S.apus.forEach(a => a.mat.forEach(l => usos[l.cod] = (usos[l.cod] || 0) + 1));
+  const lista = S.insumos.map((i, k) => ({i, k})).filter(({i}) => !q || (i.desc + i.cod + i.tipo).toLowerCase().includes(q));
+  const prm = [['cargasSociales','Cargas sociales','65 %'],['gg','Gastos generales','10 %'],['gf','Gastos financieros','3 %'],['beneficio','Beneficio','10 %'],['impuestos','Gastos impositivos (sin IVA)','3,61 %'],['iva','IVA','21 %']];
+  return head('Insumos y jornales', 'Precios base de materiales y mano de obra. Todo análisis de precios y presupuesto se recalcula al cambiarlos.') +
+  `<div class="cols"><section class="panel"><h3>Parámetros de precio</h3>
+    <div class="grid-f">${prm.map(([k, l, ref]) => `<label class="f">${l} <span>${numIn('params.' + k, P[k], 'pct')} %</span><span class="small">referencia de la planilla: ${ref}</span></label>`).join('')}
+    <label class="f">Incremento (coef.) ${numIn('params.incremento', P.incremento)}<span class="small">multiplica todos los precios base</span></label>
+    <label class="f">Anticipo de compra (días) ${numIn('params.anticipoCompraDias', P.anticipoCompraDias)}</label></div>
+    <p class="small mute">Factor de paso de costo a precio: ${qty(factorK())} (GG, GF, beneficio e impuestos en cascada, como en la planilla).</p></section>
+  <section class="panel"><h3>Jornales (mano de obra por hora)</h3><div class="scroll"><table><thead><tr><th>Código</th><th>Categoría</th><th class="n">Básico $/h</th><th class="n">Con cargas $/h</th></tr></thead><tbody>
+    ${S.jornales.map((j, k) => `<tr><td>${esc(j.cod)}</td><td>${esc(j.desc)}</td><td class="n">${numIn(`jornales.${k}.basico`, j.basico)}</td><td class="n">${money2(jornalHora(j))}</td></tr>`).join('')}
+    </tbody></table></div><p class="small mute">Valores de la planilla (13/05/2021). Actualizalos con la escala UOCRA vigente para Tucumán.</p>
+    <h3 style="margin-top:14px">Índice para redeterminación</h3><div class="scroll" style="max-height:220px"><table><thead><tr><th>Mes</th><th class="n">Valor $/m²</th></tr></thead><tbody>
+    ${S.indices.map((x, k) => `<tr><td>${esc(x.mes)}</td><td class="n">${numIn(`indices.${k}.valor`, x.valor)}</td></tr>`).join('')}</tbody></table></div>
+    <p class="small mute">Fuente: revista AyC nov-2026, valor del m² de construcción en Tucumán. <button class="ghost" data-act="addIndice" type="button">Agregar mes</button></p></section></div>
+  <h2>Materiales <span class="mute small">${S.insumos.length} insumos</span></h2>
+  <div class="tools" style="margin:8px 0"><input id="qIns" type="search" placeholder="Buscar insumo, código o tipo" value="${esc(S.ui.qIns || '')}" style="min-width:260px"><button class="ghost" data-act="addInsumo" type="button">Agregar insumo</button></div>
+  <div class="scroll" style="max-height:65vh"><table><thead><tr><th>Código</th><th>Tipo</th><th>Insumo</th><th>U.</th><th class="n">Presentación</th><th class="n">P.U. sin IVA</th><th class="n">Precio envase</th><th class="n">En APU</th></tr></thead><tbody>
+  ${lista.map(({i, k}) => `<tr><td>${esc(i.cod)}</td><td class="small">${esc(i.tipo)}</td><td><input class="txt" data-set="insumos.${k}.desc" value="${esc(i.desc)}"></td><td>${esc(i.u)}</td><td class="n">${numIn(`insumos.${k}.pres`, i.pres)}</td><td class="n">${numIn(`insumos.${k}.pu`, i.pu)}</td><td class="n">${money(i.pu * (i.pres || 1))}</td><td class="n">${usos[i.cod] || ''}</td></tr>`).join('')}
+  </tbody></table></div>`;
+};
+
+views.apu = () => {
+  const A = S.apus, q = (S.ui.qApu || '').toLowerCase();
+  const sel = A.find(a => String(a.id) === String(S.ui.apu)) || A[0];
+  const II = insIdx();
+  const lista = A.filter(a => !q || (a.desc + a.rubro + a.id).toLowerCase().includes(q));
+  let det = '';
+  if (sel) {
+    const c = apuCalc(sel, II), k = A.indexOf(sel), dif = sel.puHoja ? c.pu / sel.puHoja - 1 : null;
+    const usado = S.obras.flatMap(o => o.items.filter(i => String(i.apu) === String(sel.id)).map(i => `${o.nombre} (${i.cod})`));
+    det = `<div class="panel"><div class="head" style="margin:0 0 10px"><div><h2 style="margin:0">${esc(sel.desc)}</h2><p class="sub">APU N° ${esc(sel.id)} · ${esc(sel.rubro)} · por ${esc(sel.u)}</p></div>
+      <div style="text-align:right"><div class="fig-n" style="padding:0"><div class="l">Precio unitario</div><div class="v">${money2(c.pu)}</div>
+      <div class="d">${dif == null ? '' : Math.abs(dif) < 0.001 ? '<span class="tag ok">igual a la planilla</span>' : `<span class="tag warn">planilla ${money2(sel.puHoja)}</span>`}</div></div></div></div>
+      <div class="grid-f" style="grid-template-columns:2fr 1fr 1fr"><label class="f">Descripción<input class="txt" data-set="apus.${k}.desc" value="${esc(sel.desc)}"></label><label class="f">Unidad<input class="txt" data-set="apus.${k}.u" value="${esc(sel.u)}"></label><label class="f">Rubro<input class="txt" data-set="apus.${k}.rubro" value="${esc(sel.rubro)}"></label></div>
+      <div class="scroll"><table><thead><tr><th>Sección</th><th>Código</th><th>Concepto</th><th>U.</th><th class="n">Coef. (C.C.)</th><th class="n">P.U.</th><th class="n">Parcial</th><th></th></tr></thead><tbody>
+      ${c.mat.map((l, j) => `<tr><td class="small mute">${j ? '' : 'Materiales'}</td><td>${esc(l.cod)}</td><td>${esc(l.desc)}</td><td>${esc(l.u)}</td><td class="n">${numIn(`apus.${k}.mat.${j}.cc`, l.cc)}</td><td class="n">${money2(l.pu)}</td><td class="n">${money2(l.parc)}</td><td><button class="ghost" data-act="delLinea" data-k="${k}" data-s="mat" data-j="${j}" aria-label="Quitar">×</button></td></tr>`).join('')}
+      <tr><td></td><td colspan="7"><select data-act="addMat" data-k="${k}"><option value="">+ agregar material…</option>${S.insumos.map(i => `<option value="${esc(i.cod)}">${esc(i.desc)} (${esc(i.u)})</option>`).join('')}</select></td></tr>
+      ${c.mo.map((l, j) => `<tr><td class="small mute">${j ? '' : 'Mano de obra'}</td><td>${esc(l.cod)}</td><td>${esc(l.desc)}</td><td>hs</td><td class="n">${numIn(`apus.${k}.mo.${j}.cc`, l.cc)}</td><td class="n">${money2(l.pu)}</td><td class="n">${money2(l.parc)}</td><td><button class="ghost" data-act="delLinea" data-k="${k}" data-s="mo" data-j="${j}" aria-label="Quitar">×</button></td></tr>`).join('')}
+      <tr><td></td><td colspan="7"><select data-act="addMo" data-k="${k}"><option value="">+ agregar mano de obra…</option>${S.jornales.map(j => `<option value="${esc(j.cod)}">${esc(j.desc)}</option>`).join('')}</select></td></tr>
+      ${c.eq ? `<tr><td class="small mute">Transporte y equipo</td><td colspan="5"></td><td class="n">${money2(c.eq)}</td><td></td></tr>` : ''}
+      <tr class="tot"><td colspan="6">Costo-costo</td><td class="n">${money2(c.costo)}</td><td></td></tr>
+      <tr><td colspan="6">Gastos generales ${pct(S.params.gg)}</td><td class="n">${money2(c.g)}</td><td></td></tr>
+      <tr><td colspan="6">Gastos financieros ${pct(S.params.gf)}</td><td class="n">${money2(c.f)}</td><td></td></tr>
+      <tr><td colspan="6">Beneficio ${pct(S.params.beneficio)}</td><td class="n">${money2(c.b)}</td><td></td></tr>
+      <tr><td colspan="6">Gastos impositivos ${pct(S.params.impuestos)}</td><td class="n">${money2(c.t)}</td><td></td></tr>
+      <tr class="tot"><td colspan="6">Precio unitario del ítem (sin IVA) · materiales ${money2(c.pumat)} · mano de obra ${money2(c.pumo)}</td><td class="n">${money2(c.pu)}</td><td></td></tr>
+      </tbody></table></div>
+      <p class="small mute">Usado en: ${usado.length ? esc(usado.join(' · ')) : 'ningún presupuesto'}.</p></div>`;
+  }
+  return head('Análisis de precios unitarios', `${A.length} análisis importados de la planilla 11-2021. Elegí uno para ver su desglose y editar coeficientes.`, `<button class="ghost" data-act="newApu" type="button">Nuevo análisis</button>`) +
+  `<div class="cols-31"><div><input id="qApu" type="search" placeholder="Buscar análisis" value="${esc(S.ui.qApu || '')}" style="width:100%;margin-bottom:8px"><div class="list">${lista.map(a => `<button type="button" data-apu="${esc(a.id)}" aria-pressed="${a === sel}">${esc(a.desc)}<small>N° ${esc(a.id)} · ${esc(a.rubro)} · ${money(apuCalc(a, II).pu)}/${esc(a.u)}</small></button>`).join('')}</div></div>${det}</div>`;
+};
+
+views.presupuesto = () => {
+  const o = O(), P = presu(o), oi = OI(), hasG = Object.keys(o.gastos).length > 0;
+  const apuOpts = sel => `<option value="">Precio manual</option>${S.apus.map(a => `<option value="${esc(a.id)}" ${String(a.id) === String(sel) ? 'selected' : ''}>APU ${esc(a.id)} · ${esc(a.desc.slice(0, 40))}</option>`).join('')}`;
+  return head('Cómputo y presupuesto', `${o.items.length} ítems en ${P.porRubro.length} rubros. Los precios vienen del análisis vinculado o se cargan a mano (materiales y mano de obra por separado).`,
+    `<button data-doc="presupuesto">Imprimir presupuesto</button><button class="ghost" data-act="csv" type="button">Copiar CSV</button><button class="ghost" data-act="addItem" type="button">Agregar ítem</button>`) +
+  `<div class="grid-f"><label class="f">Obra<input class="txt" data-set="${P_('nombre')}" value="${esc(o.nombre)}"></label><label class="f">Comitente<input class="txt" data-set="${P_('comitente')}" value="${esc(o.comitente)}"></label>
+   <label class="f">Ubicación<input class="txt" data-set="${P_('ubicacion')}" value="${esc(o.ubicacion)}"></label><label class="f">Superficie (m²)${numIn(P_('sup'), o.sup)}</label></div>
+  <div class="scroll" style="max-height:70vh"><table><thead><tr><th>N°</th><th>Ítem</th><th>U.</th><th class="n">Cómputo</th><th>Análisis</th><th class="n">P.U. material</th><th class="n">P.U. mano de obra</th><th class="n">Parcial</th><th class="n">Incid.</th>${hasG ? '<th class="n">Gasto real</th><th class="n">Desvío</th>' : ''}</tr></thead><tbody>
+  ${P.porRubro.map(g => `<tr class="rub"><td>${esc(g.r.cod)}</td><td colspan="6">${esc(g.r.nombre)}</td><td class="n">${money(g.total)}</td><td class="n">${pct(P.total ? g.total / P.total : 0)}</td>${hasG ? '<td></td><td></td>' : ''}</tr>` +
+    g.rows.map(r => { const i = o.items.indexOf(r.it), gs = o.gastos[r.it.cod], gr = gs ? (gs.mat || 0) + (gs.mo || 0) : 0;
+      return `<tr><td>${esc(r.it.cod)}</td><td><input class="txt" data-set="${P_('items', i, 'desc')}" value="${esc(r.it.desc)}">${r.it.nota ? `<span class="tag warn" title="${esc(r.it.nota)}">ampliado</span>` : ''}</td><td>${esc(r.it.u)}</td>
+      <td class="n">${numIn(P_('items', i, 'q'), r.it.q)}</td><td><select data-set="${P_('items', i, 'apu')}" data-t="apu" style="max-width:150px">${apuOpts(r.it.apu)}</select></td>
+      <td class="n">${r.desdeApu ? money2(r.pumat) : numIn(P_('items', i, 'pumat'), r.it.pumat)}</td><td class="n">${r.desdeApu ? money2(r.pumo) : numIn(P_('items', i, 'pumo'), r.it.pumo)}</td>
+      <td class="n">${money(r.parc)}</td><td class="n">${pct(P.total ? r.parc / P.total : 0, 2)}</td>
+      ${hasG ? `<td class="n">${gs ? money(gr) : ''}</td><td class="n ${gr > r.parc ? 'over' : ''}">${gs && gr ? pct(gr / r.parc - 1, 0) : ''}</td>` : ''}</tr>`; }).join('')).join('')}
+  <tr class="tot"><td></td><td colspan="6">Total sin IVA</td><td class="n">${money(P.total)}</td><td class="n">100 %</td>${hasG ? `<td class="n">${money(sum(Object.values(o.gastos).map(g => (g.mat || 0) + (g.mo || 0))))}</td><td></td>` : ''}</tr>
+  <tr><td></td><td colspan="6">IVA ${pct(S.params.iva, 0)}</td><td class="n">${money(P.iva)}</td><td></td>${hasG ? '<td></td><td></td>' : ''}</tr>
+  <tr class="tot"><td></td><td colspan="6">Total con IVA</td><td class="n">${money(P.total + P.iva)}</td><td></td>${hasG ? '<td></td><td></td>' : ''}</tr>
+  </tbody></table></div>
+  ${hasG ? '<p class="small mute">Gasto real: compras y mano de obra registradas en la hoja "presupuesto vs gastos".</p>' : ''}
+  <h3 style="margin-top:18px">Observaciones del presupuesto</h3><textarea data-set="${P_('obsText')}" data-t="lines">${esc((o.obs || []).join('\n'))}</textarea>`;
+};
+
+views.plan = () => {
+  const o = O(), PL = plan(o), W = o.semanas, P = PL.P;
+  const wk = Array.from({length:W}, (_, w) => w);
+  return head('Plan de trabajo y curva de inversión', `Cargá el porcentaje de cada ítem por semana. La inversión semanal sale de multiplicarlo por el parcial del presupuesto.`,
+    `<button data-doc="plan">Imprimir plan y curva</button>`) +
+  `<div class="grid-f" style="max-width:520px"><label class="f">Inicio de obra<input type="date" data-set="${P_('inicio')}" data-t="text" value="${esc(o.inicio)}"></label><label class="f">Semanas${numIn(P_('semanas'), W)}</label></div>
+  <div class="chart" data-chart="curva"></div>
+  <div class="legend"><span><i style="background:var(--plan)"></i>Inversión semanal planificada</span><span><i style="background:var(--plan);height:2px"></i>Acumulado plan</span>${PL.puntos.length ? '<span><i style="background:var(--brick)"></i>Acumulado certificado</span>' : ''}</div>
+  <h2>Diagrama de barras</h2>
+  <div class="scroll gantt" style="max-height:70vh"><table><thead><tr><th>N°</th><th>Ítem</th><th class="n">Parcial</th><th class="n">Suma</th>${wk.map(w => `<th class="n" title="${fDate(addDays(o.inicio, w * 7))}">S${w + 1}</th>`).join('')}</tr></thead><tbody>
+  ${P.porRubro.map(g => `<tr class="rub"><td>${esc(g.r.cod)}</td><td colspan="${3 + W}">${esc(g.r.nombre)}</td></tr>` + g.rows.map(r => { const i = o.items.indexOf(r.it), s = sum(r.it.plan || []);
+    return `<tr><td>${esc(r.it.cod)}</td><td style="min-width:200px">${esc(r.it.desc)}</td><td class="n">${money(r.parc)}</td><td class="n ${Math.abs(s - 1) > 0.005 && r.it.q ? 'over' : ''}">${pct(s, 0)}</td>
+    ${wk.map(w => { const v = (r.it.plan || [])[w] || 0; return `<td class="w ${v ? 'on' : ''}"><input data-set="${P_('items', i, 'plan', w)}" data-t="pct" inputmode="decimal" value="${v ? inNum(Math.round(v * 1e4) / 100) : ''}" aria-label="Semana ${w + 1}"></td>`; }).join('')}</tr>`; }).join('')).join('')}
+  <tr class="tot"><td></td><td>Inversión semanal</td><td class="n">${money(PL.total)}</td><td></td>${PL.sem.map(v => `<td class="n small">${v ? qty(v / 1e6) + 'M' : ''}</td>`).join('')}</tr>
+  <tr><td></td><td>Acumulado</td><td></td><td></td>${PL.acum.map(v => `<td class="n small">${pct(PL.total ? v / PL.total : 0, 0)}</td>`).join('')}</tr>
+  </tbody></table></div><p class="small mute">Valores en % por semana. Montos semanales en millones de pesos.</p>`;
+};
+
+views.compras = () => {
+  const o = O(), L = compras(o);
+  const sinApu = o.items.filter(i => i.apu == null).length;
+  const total = sum(L.map(x => x.costo));
+  const grupos = {}; L.forEach(x => (grupos[x.semana] ||= []).push(x));
+  return head('Compras anticipadas', `Materiales calculados como cómputo × coeficiente de consumo de cada análisis, agrupados por la semana en que se necesitan según el plan.`,
+    L.length ? `<button data-doc="compras">Imprimir pedido de materiales</button>` : '') +
+  (L.length ? `<div class="figs"><div class="fig-n"><div class="l">Materiales a comprar</div><div class="v">${money(total)}</div><div class="d">${L.length} insumos</div></div>
+    <div class="fig-n"><div class="l">Comprados o en depósito</div><div class="v">${L.filter(x => x.estado !== 'Pendiente').length}</div><div class="d">de ${L.length}</div></div>
+    <div class="fig-n"><div class="l">Primera compra</div><div class="v">${fDate(L[0].comprarAntes)}</div><div class="d">${S.params.anticipoCompraDias} días antes de su uso</div></div></div>` : '') +
+  (sinApu ? `<p class="small mute">${sinApu} ítems no tienen análisis de precios vinculado y no generan materiales. Vinculalos en Cómputo y presupuesto.</p>` : '') +
+  (L.length ? `<div class="scroll"><table><thead><tr><th>Comprar antes de</th><th>Insumo</th><th class="n">Cantidad</th><th>U.</th><th class="n">Envases</th><th class="n">Costo est.</th><th>Para ítems</th><th>Estado</th><th>Proveedor</th></tr></thead><tbody>
+  ${Object.entries(grupos).map(([w, xs]) => `<tr class="rub"><td colspan="9">Semana ${+w + 1} · uso desde ${fDate(addDays(o.inicio, w * 7))} · ${money(sum(xs.map(x => x.costo)))}</td></tr>` + xs.map(x => `<tr><td>${fDate(x.comprarAntes)}</td><td>${esc(x.ins.desc)}</td><td class="n">${qty(x.q)}</td><td>${esc(x.ins.u)}</td><td class="n">${x.pres > 1 ? `${x.envases} × ${qty(x.pres)}` : ''}</td><td class="n">${money(x.costo)}</td><td class="small">${esc([...new Set(x.items)].join(', '))}</td>
+  <td><select data-set="${P_('compras', x.ins.cod, 'estado')}" data-t="text">${['Pendiente','Pedido','Comprado','En depósito'].map(e => `<option ${e === x.estado ? 'selected' : ''}>${e}</option>`).join('')}</select></td>
+  <td><input class="txt" data-set="${P_('compras', x.ins.cod, 'proveedor')}" value="${esc(o.compras[x.ins.cod]?.proveedor || '')}" placeholder="—"></td></tr>`).join('')).join('')}
+  </tbody></table></div>` : `<div class="panel soft"><h3>Esta obra todavía no genera listado de materiales</h3><p>Es un contrato de mano de obra: sus ítems tienen precio de contrato pero no análisis con insumos. Vinculá un análisis a cada ítem en <a href="#presupuesto">Cómputo y presupuesto</a> y el listado aparece acá con fechas de compra.</p></div>`);
+};
+
+const PLIEGO_MAP = [['Movimientos de suelos y trabajos preliminares', /prelim|suelo|demol|limpieza|varios/i], ['Estructura resistente', /hormig|estruct/i], ['Cubierta', /cubierta|techo/i], ['Mampostería', /mampost|tabique/i], ['Aislaciones', /aislac|impermeab/i], ['Revoques', /revoque/i], ['Contrapisos', /contrapiso/i], ['Carpetas', /carpeta/i], ['Pisos', /piso/i], ['Cielorrasos', /cielorr/i], ['Revestimientos', /revestim/i]];
+const specRubro = (o, r) => o.specs[r.cod] ?? (S.pliego[(PLIEGO_MAP.find(([, re]) => re.test(r.nombre)) || [])[0]] || '');
+views.pliego = () => {
+  const o = O(), cfg = S.ui.pliego ||= {rubros:o.rubros.map(r => r.cod), cierre:addDays(today(), 10), plazo:30};
+  cfg.rubros = cfg.rubros.filter(c => o.rubros.some(r => r.cod === c));
+  return head('Pliego resumido para cotizar', 'Elegí los rubros que vas a pedir cotizar. El documento lleva alcance y cantidades sin precios, especificaciones técnicas por rubro y una planilla de cotización en blanco.', `<button data-doc="pliego">Ver e imprimir el pliego</button>`) +
+  `<div class="cols"><section class="panel"><h3>Rubros incluidos</h3>${o.rubros.map(r => `<label style="display:flex;gap:8px;align-items:center;min-height:36px"><input type="checkbox" data-act="pliegoRubro" value="${esc(r.cod)}" ${cfg.rubros.includes(r.cod) ? 'checked' : ''}> ${esc(r.cod)} · ${esc(r.nombre)} <span class="mute small">(${o.items.filter(i => i.rubro === r.cod).length} ítems)</span></label>`).join('')}
+  <div class="grid-f"><label class="f">Cierre de cotización<input type="date" id="plCierre" value="${esc(cfg.cierre)}"></label><label class="f">Plazo de obra (días)<input id="plPlazo" class="num" value="${esc(cfg.plazo)}"></label></div></section>
+  <section class="panel"><h3>Especificaciones técnicas por rubro</h3><p class="small mute">Texto base tomado del pliego de especificaciones de referencia cargado en el proyecto. Editalo para esta obra.</p>
+  ${o.rubros.filter(r => cfg.rubros.includes(r.cod)).map(r => `<label class="f" style="margin-top:10px"><b>${esc(r.nombre)}</b><textarea data-set="${P_('specs', r.cod)}" data-t="text">${esc(specRubro(o, r))}</textarea></label>`).join('')}</section></div>`;
+};
+
+views.contratos = () => {
+  const o = O(), P = presu(o);
+  const sel = o.contratos.find(c => c.id === S.ui.contrato) || o.contratos[0];
+  const ci = o.contratos.indexOf(sel);
+  const C = (...k) => P_('contratos', ci, ...k);
+  return head('Contratos y órdenes de trabajo', 'Cada contrato agrupa rubros del presupuesto. De acá salen el contrato imprimible, las órdenes de trabajo y los certificados.', `<button class="ghost" data-act="newContrato" type="button">Nuevo contrato</button>`) +
+  (o.contratos.length ? `<div class="scroll"><table><thead><tr><th>Contrato</th><th>Contratista</th><th>Tipo</th><th class="n">Monto</th><th class="n">Certificado</th><th class="n">Avance</th></tr></thead><tbody>
+  ${o.contratos.map(c => { const m = montoContrato(o, c, P), ch = certChain(o, c), ac = ch.length ? ch[ch.length - 1].acumSub : 0;
+    return `<tr class="click ${c === sel ? 'sel' : ''}" data-contrato="${esc(c.id)}"><td>${esc(c.nombre)}</td><td>${esc(c.contratista)}</td><td>${c.tipo === 'MO' ? 'Mano de obra' : 'Materiales y mano de obra'}</td><td class="n">${money(m)}</td><td class="n">${money(ac)}</td><td class="n">${pct(m ? ac / m : 0)}</td></tr>`; }).join('')}</tbody></table></div>` : '<div class="panel soft"><p>Esta obra todavía no tiene contratos. Creá uno y elegí los rubros que abarca.</p></div>') +
+  (sel ? `<h2>${esc(sel.nombre)}</h2><div class="cols"><section class="panel">
+    <div class="grid-f"><label class="f">Nombre<input class="txt" data-set="${C('nombre')}" value="${esc(sel.nombre)}"></label><label class="f">Contratista<input class="txt" data-set="${C('contratista')}" value="${esc(sel.contratista)}"></label>
+    <label class="f">CUIT<input class="txt" data-set="${C('cuit')}" value="${esc(sel.cuit)}"></label>
+    <label class="f">Tipo<select data-set="${C('tipo')}" data-t="text"><option value="MO" ${sel.tipo === 'MO' ? 'selected' : ''}>Mano de obra</option><option value="MATMO" ${sel.tipo !== 'MO' ? 'selected' : ''}>Materiales y mano de obra</option></select></label>
+    <label class="f">Fecha de firma<input type="date" data-set="${C('fecha')}" data-t="text" value="${esc(sel.fecha)}"></label><label class="f">Plazo (días)${numIn(C('plazoDias'), sel.plazoDias)}</label>
+    <label class="f">Fondo de reparo (%)${numIn(C('fondoReparo'), sel.fondoReparo, 'pct')}</label><label class="f">Anticipo financiero (%)${numIn(C('anticipo'), sel.anticipo, 'pct')}</label>
+    <label class="f">Redeterminación<select data-set="${C('redet', 'activa')}" data-t="bool"><option value="0">Manual por certificado</option><option value="1" ${sel.redet?.activa ? 'selected' : ''}>Automática por índice</option></select></label>
+    <label class="f">Mes base del índice<input type="month" data-set="${C('redet', 'base')}" data-t="text" value="${esc(sel.redet?.base || '')}"></label></div>
+    <label class="f">Forma de pago<input class="txt" data-set="${C('pago')}" value="${esc(sel.pago || '')}"></label>
+    <h3 style="margin-top:14px">Rubros del contrato</h3>${o.rubros.map(r => `<label style="display:inline-flex;gap:6px;align-items:center;margin:4px 14px 4px 0"><input type="checkbox" data-act="contratoRubro" value="${esc(r.cod)}" ${sel.rubros.includes(r.cod) ? 'checked' : ''}> ${esc(r.nombre)}</label>`).join('')}
+    <div class="tools" style="margin-top:14px"><button data-doc="contrato" data-id="${esc(sel.id)}">Ver contrato</button><button class="ghost" data-act="newOrden" type="button">Nueva orden de trabajo</button><a class="btn ghost" href="#certificados" data-contrato-go="${esc(sel.id)}">Certificados</a></div></section>
+    <section class="panel"><h3>Órdenes de trabajo</h3>
+    ${o.ordenes.filter(x => x.contrato === sel.id).map(x => { const k = o.ordenes.indexOf(x); return `<div style="border-top:1px solid var(--rule);padding:10px 0"><div class="grid-f" style="margin:0"><label class="f">OT N° ${String(x.n).padStart(2, '0')} · título<input class="txt" data-set="${P_('ordenes', k, 'titulo')}" value="${esc(x.titulo)}"></label><label class="f">Fecha<input type="date" data-set="${P_('ordenes', k, 'fecha')}" data-t="text" value="${esc(x.fecha)}"></label><label class="f">Plazo (días)${numIn(P_('ordenes', k, 'plazoDias'), x.plazoDias)}</label></div>
+      <label class="f">Ítems (códigos separados por coma)<input class="txt" data-set="${P_('ordenes', k, 'items')}" data-t="list" value="${esc(x.items.join(', '))}"></label>
+      <label class="f">Indicaciones<textarea data-set="${P_('ordenes', k, 'obs')}" data-t="text" style="min-height:60px">${esc(x.obs || '')}</textarea></label>
+      <button class="ghost" data-doc="orden" data-id="${k}" style="margin-top:6px">Ver orden de trabajo</button></div>`; }).join('') || '<p class="mute">Sin órdenes todavía.</p>'}</section></div>` : '');
+};
+
+views.certificados = () => {
+  const o = O();
+  if (!o.contratos.length) return head('Mediciones y certificados', '') + '<div class="panel soft"><p>Primero creá un contrato en <a href="#contratos">Contratos y órdenes</a>.</p></div>';
+  const c = o.contratos.find(x => x.id === S.ui.contrato) || o.contratos[0];
+  const ch = certChain(o, c);
+  const sel = ch.find(x => x.cert.n === S.ui.cert) || ch[ch.length - 1];
+  const tabla = sel ? (() => {
+    const ci = o.certificados.indexOf(sel.cert), ed = sel.ultimo;
+    const grupos = o.rubros.map(r => ({r, ls:sel.lines.filter(l => l.r.it.rubro === r.cod)})).filter(g => g.ls.length);
+    return `<div class="head" style="margin:18px 0 8px"><div><h2 style="margin:0">Certificado N° ${String(sel.cert.n).padStart(2, '0')}</h2><p class="sub">${ed ? 'Abierto: cargá el avance medido de esta quincena.' : 'Cerrado: los certificados anteriores no se editan para no romper el encadenamiento.'}</p></div>
+      <div class="tools"><label class="f" style="display:flex;gap:6px;align-items:center">Fecha <input type="date" data-set="${P_('certificados', ci, 'fecha')}" data-t="text" value="${esc(sel.cert.fecha)}" ${ed ? '' : 'disabled'}></label>
+      <button data-doc="certificado" data-id="${sel.cert.n}">Imprimir certificado</button><button class="ghost" data-doc="medicion" data-id="${sel.cert.n}">Hoja de medición</button></div></div>
+    <div class="scroll" style="max-height:62vh"><table><thead><tr><th>N°</th><th>Ítem</th><th>U.</th><th class="n">Cant. contrato</th><th class="n">P.U.</th><th class="n">Anterior %</th><th class="n">Actual (cant.)</th><th class="n">Acumulado %</th><th class="n">Anterior $</th><th class="n">Actual $</th><th class="n">Acumulado $</th></tr></thead><tbody>
+    ${grupos.map(g => `<tr class="rub"><td>${esc(g.r.cod)}</td><td colspan="8">${esc(g.r.nombre)}</td><td class="n">${money(sum(g.ls.map(l => l.act)))}</td><td class="n">${money(sum(g.ls.map(l => l.acum)))}</td></tr>` + g.ls.map(l => {
+      const ov = l.acumQ - l.q > 1e-6, ap = l.q ? l.acumQ / l.q : 0;
+      return `<tr><td>${esc(l.cod)}</td><td>${esc(l.r.it.desc)}</td><td>${esc(l.r.it.u)}</td><td class="n">${qty(l.q)}</td><td class="n">${money(l.pu)}</td><td class="n">${pct(l.q ? l.antQ / l.q : 0)}</td>
+      <td class="n">${ed ? `<input class="num" inputmode="decimal" data-act="medir" data-ci="${ci}" data-cod="${esc(l.cod)}" data-ant="${l.antQ}" value="${l.actQ ? inNum(Math.round(l.actQ * 1e4) / 1e4) : ''}">` : qty(l.actQ)}</td>
+      <td class="n ${ov ? 'over' : ''}">${ed ? `<input class="pct" inputmode="decimal" data-act="medirPct" data-ci="${ci}" data-cod="${esc(l.cod)}" data-q="${l.q}" value="${ap ? inNum(Math.round(ap * 1e4) / 100) : ''}">` : pct(ap)}${ov ? ' ⚠' : ''}</td>
+      <td class="n">${money(l.ant)}</td><td class="n">${l.act ? money(l.act) : ''}</td><td class="n">${money(l.acum)}</td></tr>`; }).join('')).join('')}
+    </tbody></table></div>${pie(sel, ci)}`;
+  })() : '<p class="mute">Todavía no hay certificados para este contrato.</p>';
+  return head('Mediciones y certificados', 'Cada certificado arranca del acumulado del anterior; solo se carga lo medido en el período. Se controla que ningún ítem pase el 100 %.',
+    `<select id="selContrato">${o.contratos.map(x => `<option value="${esc(x.id)}" ${x === c ? 'selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select><button class="brick" data-act="newCert" type="button">Nuevo certificado</button>`) +
+  `<div class="scroll"><table><thead><tr><th>N°</th><th>Fecha</th><th class="n">Subtotal</th><th class="n">Redeterminación</th><th class="n">Fondo de reparo</th><th class="n">Desc. anticipo</th><th class="n">Total a pagar</th><th class="n">Avance acum.</th><th>Control con planilla</th></tr></thead><tbody>
+  ${ch.map(x => { const d = x.cert.subtotalHoja != null ? x.subtotal - x.cert.subtotalHoja : null;
+    return `<tr class="click ${x === sel ? 'sel' : ''}" data-cert="${x.cert.n}"><td>${String(x.cert.n).padStart(2, '0')}</td><td>${fDate(x.cert.fecha)}</td><td class="n">${money(x.subtotal)}</td><td class="n">${x.red ? money(x.red) : ''}</td><td class="n">${money(x.fondo)}</td><td class="n">${x.anticipoDesc ? money(x.anticipoDesc) : ''}</td><td class="n"><b>${money(x.total)}</b></td><td class="n">${pct(x.monto ? x.acumSub / x.monto : 0)}</td>
+    <td>${d == null ? '<span class="mute small">nuevo</span>' : Math.abs(d) < 1 ? '<span class="tag ok">coincide</span>' : `<span class="tag bad">dif. ${money(-d)}</span>`}${x.over.length ? ' <span class="tag bad">&gt;100 %</span>' : ''}</td></tr>`; }).join('')}
+  </tbody></table></div>${tabla}`;
+};
+function pie(x, ci) {
+  const ed = x.ultimo && !x.contrato.redet?.activa;
+  return `<div class="scroll" style="margin-top:12px;max-width:640px;margin-left:auto"><table><tbody>
+  <tr><td>Subtotal certificado N° ${String(x.cert.n).padStart(2, '0')}</td><td class="n">${money(x.subtotal)}</td></tr>
+  <tr><td>Actualización mano de obra ${x.contrato.redet?.activa ? `(índice base ${esc(x.contrato.redet.base)})` : ''} ${ed && ci != null ? `${numIn(P_('certificados', ci, 'actualizacion'), x.cert.actualizacion, 'pct')} %` : pct(x.redPct, 2)}</td><td class="n">${money(x.red)}</td></tr>
+  <tr><td>Fondo de reparo ${pct(x.contrato.fondoReparo, 0)}</td><td class="n">${money(x.fondo)}</td></tr>
+  ${x.contrato.anticipo ? `<tr><td>Descuento anticipo ${pct(x.contrato.anticipo, 0)} · saldo ${money(x.saldoAnticipo)}</td><td class="n">${money(x.anticipoDesc)}</td></tr>` : ''}
+  <tr class="tot"><td>Total a pagar</td><td class="n">${money(x.total)}</td></tr></tbody></table></div>`;
+}
+
+/* ---------- Documentos imprimibles ---------- */
+const docs = {};
+docs.presupuesto = o => { const P = presu(o);
+  return rotulo(o, 'Presupuesto de obra', `Fecha base de precios: ${fDate(o.fechaPresu)}`) + `<h1>Presupuesto</h1>
+  <table><thead><tr><th>N°</th><th>Designación</th><th>U.</th><th class="n">Cantidad</th><th class="n">Precio unitario</th><th class="n">Parcial</th><th class="n">Incid.</th></tr></thead><tbody>
+  ${P.porRubro.map(g => `<tr class="rub"><td>${esc(g.r.cod)}</td><td colspan="4">${esc(g.r.nombre)}</td><td class="n">${money(g.total)}</td><td class="n">${pct(P.total ? g.total / P.total : 0)}</td></tr>` + g.rows.map(r => `<tr><td>${esc(r.it.cod)}</td><td>${esc(r.it.desc)}</td><td>${esc(r.it.u)}</td><td class="n">${qty(r.it.q)}</td><td class="n">${money2(r.pu)}</td><td class="n">${money(r.parc)}</td><td class="n">${pct(P.total ? r.parc / P.total : 0, 2)}</td></tr>`).join('')).join('')}
+  <tr class="tot"><td></td><td colspan="4">Total sin IVA</td><td class="n">${money(P.total)}</td><td></td></tr><tr><td></td><td colspan="4">IVA ${pct(S.params.iva, 0)}</td><td class="n">${money(P.iva)}</td><td></td></tr><tr class="tot"><td></td><td colspan="4">Total con IVA</td><td class="n">${money(P.total + P.iva)}</td><td></td></tr></tbody></table>
+  <h2>Resumen por rubro</h2><table><tbody>${P.porRubro.map(g => `<tr><td>${esc(g.r.nombre)}</td><td style="width:45%"><div class="bar plan" style="width:${P.total ? g.total / P.total * 100 : 0}%"></div></td><td class="n">${money(g.total)}</td></tr>`).join('')}</tbody></table>
+  ${o.obs?.length ? `<h2>Observaciones</h2><ul>${o.obs.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}<div class="firmas"><div>Dirección técnica</div><div>Conformidad del comitente</div></div>`; };
+docs.plan = o => { const PL = plan(o), W = o.semanas, P = PL.P;
+  return rotulo(o, 'Plan de trabajo y curva de inversión', `Inicio ${fDate(o.inicio)} · ${W} semanas`) + `<h1>Plan de trabajo y curva de inversión</h1><div class="chart" data-chart="curva"></div>
+  <div class="legend"><span><i style="background:var(--plan)"></i>Inversión semanal</span><span><i style="background:var(--plan);height:2px"></i>Acumulado plan</span>${PL.puntos.length ? '<span><i style="background:var(--brick)"></i>Certificado</span>' : ''}</div>
+  <h2>Plan por rubro</h2><table><thead><tr><th>Rubro</th><th class="n">Monto</th><th style="width:60%">Semanas 1 a ${W}</th></tr></thead><tbody>
+  ${P.porRubro.map(g => { const ws = Array(W).fill(0); g.rows.forEach(r => (r.it.plan || []).forEach((p, w) => { if (w < W) ws[w] += p * r.parc; })); const a = ws.findIndex(v => v > 0), b = W - 1 - [...ws].reverse().findIndex(v => v > 0);
+    return `<tr><td>${esc(g.r.nombre)}</td><td class="n">${money(g.total)}</td><td><div style="position:relative;height:12px;background:#eee"><div class="bar plan" style="position:absolute;height:12px;left:${a / W * 100}%;width:${(b - a + 1) / W * 100}%"></div></div></td></tr>`; }).join('')}</tbody></table>
+  <h2>Inversión por semana</h2><table><thead><tr><th>Semana</th><th>Desde</th><th class="n">Inversión</th><th class="n">Acumulado</th><th class="n">% acum.</th></tr></thead><tbody>
+  ${PL.sem.map((v, w) => `<tr><td>${w + 1}</td><td>${fDate(addDays(o.inicio, w * 7))}</td><td class="n">${money(v)}</td><td class="n">${money(PL.acum[w])}</td><td class="n">${pct(PL.total ? PL.acum[w] / PL.total : 0)}</td></tr>`).join('')}</tbody></table>`; };
+const certDe = (o, n) => { const c = o.contratos.find(x => x.id === S.ui.contrato) || o.contratos[0]; return certChain(o, c).find(x => x.cert.n === n); };
+docs.certificado = (o, n) => { const x = certDe(o, +n); if (!x) return '<p>Sin datos.</p>';
+  return rotulo(o, `Certificado N° ${String(x.cert.n).padStart(2, '0')}`, `${esc(x.contrato.nombre)} · ${fDate(x.cert.fecha)}`) + `<h1>Certificado de obra N° ${String(x.cert.n).padStart(2, '0')}</h1><p>Contratista: <b>${esc(x.contrato.contratista)}</b></p>
+  <table><thead><tr><th>N°</th><th>Ítem</th><th>U.</th><th class="n">Cant.</th><th class="n">P.U.</th><th class="n">Ant. %</th><th class="n">Act. %</th><th class="n">Acum. %</th><th class="n">Anterior $</th><th class="n">Actual $</th><th class="n">Acumulado $</th></tr></thead><tbody>
+  ${x.lines.filter(l => l.acumQ || l.q).map(l => `<tr><td>${esc(l.cod)}</td><td>${esc(l.r.it.desc)}</td><td>${esc(l.r.it.u)}</td><td class="n">${qty(l.q)}</td><td class="n">${money(l.pu)}</td><td class="n">${pct(l.q ? l.antQ / l.q : 0)}</td><td class="n">${l.actQ ? pct(l.actQ / l.q) : ''}</td><td class="n">${pct(l.q ? l.acumQ / l.q : 0)}</td><td class="n">${money(l.ant)}</td><td class="n">${l.act ? money(l.act) : ''}</td><td class="n">${money(l.acum)}</td></tr>`).join('')}
+  </tbody></table>${pie(x)}<div class="firmas"><div>Contratista</div><div>Dirección técnica</div></div>`; };
+docs.medicion = (o, n) => { const x = certDe(o, +n); if (!x) return '<p>Sin datos.</p>';
+  return rotulo(o, `Hoja de medición – Certificado N° ${String(x.cert.n).padStart(2, '0')}`, `${esc(x.contrato.nombre)} · ${fDate(x.cert.fecha)}`) + `<h1>Hoja de medición</h1><p>Medición conjunta con el contratista <b>${esc(x.contrato.contratista)}</b>. Las cantidades del período se trasladan al certificado.</p>
+  <table><thead><tr><th>N°</th><th>Ítem</th><th>U.</th><th class="n">Cant. contrato</th><th class="n">Medido anterior</th><th class="n">Medido período</th><th class="n">Medido acumulado</th><th class="n">Saldo</th><th>Observaciones</th></tr></thead><tbody>
+  ${x.lines.map(l => `<tr><td>${esc(l.cod)}</td><td>${esc(l.r.it.desc)}</td><td>${esc(l.r.it.u)}</td><td class="n">${qty(l.q)}</td><td class="n">${qty(l.antQ)}</td><td class="n"><b>${l.actQ ? qty(l.actQ) : ''}</b></td><td class="n">${qty(l.acumQ)}</td><td class="n">${qty(l.q - l.acumQ)}</td><td style="min-width:120px"></td></tr>`).join('')}
+  </tbody></table><div class="firmas"><div>Por el contratista</div><div>Por la dirección técnica</div></div>`; };
+docs.contrato = (o, id) => { const c = o.contratos.find(x => x.id === id); const P = presu(o), rows = contratoRows(o, c, P), m = montoContrato(o, c, P);
+  const rub = o.rubros.filter(r => c.rubros.includes(r.cod)).map(r => r.nombre).join(', ');
+  const cl = [
+    ['Partes', `Entre ${esc(o.comitente)}, en adelante EL COMITENTE, y ${esc(c.contratista)}${c.cuit ? `, CUIT ${esc(c.cuit)}` : ''}, en adelante EL CONTRATISTA, se celebra el presente contrato de locación de obra, sujeto a las cláusulas siguientes.`],
+    ['Objeto', `EL CONTRATISTA se obliga a ejecutar ${c.tipo === 'MO' ? 'la mano de obra' : 'la provisión de materiales y mano de obra'} de los rubros ${esc(rub)} de la obra ${esc(o.nombre)}, ubicada en ${esc(o.ubicacion)}, conforme a planos, pliego de especificaciones técnicas y el listado de ítems anexo, que forman parte de este contrato.`],
+    ['Precio', `El precio total se fija en ${money(m)} (sin IVA), por el sistema de ${esc((c.modalidad || 'unidad de medida').toLowerCase())}: se pagarán las cantidades efectivamente ejecutadas y medidas a los precios unitarios del anexo.`],
+    ['Plazo', `El plazo de ejecución es de ${c.plazoDias} días corridos desde el ${fDate(c.fecha)}. Las órdenes de trabajo podrán fijar plazos parciales por frente de obra.`],
+    ['Anticipo', c.anticipo ? `EL COMITENTE abonará un anticipo financiero del ${pct(c.anticipo, 0)} del monto del contrato (${money(c.anticipo * m)}), que se descontará en igual porcentaje de cada certificado hasta su cancelación total.` : 'No se prevé anticipo financiero.'],
+    ['Medición y certificación', `Los trabajos se medirán en forma conjunta entre la dirección técnica y EL CONTRATISTA. ${esc(c.pago || '')} Cada certificado es acumulativo: indica lo ejecutado anteriormente, lo del período y el acumulado, y ningún ítem podrá superar el 100 % de su cantidad sin una orden de ampliación firmada.`],
+    ['Fondo de reparo', `De cada certificado se retendrá el ${pct(c.fondoReparo, 0)} en concepto de fondo de reparo, que se devolverá a la recepción definitiva, sin intereses, deducidos los gastos de reparaciones que correspondan. Podrá sustituirse por póliza de caución.`],
+    ['Redeterminación de precios', c.redet?.activa ? `Los precios se actualizarán en cada certificado por la variación del índice de referencia pactado entre el mes base ${esc(c.redet.base)} y el mes del certificado.` : 'Las actualizaciones de mano de obra se aplicarán según las escalas salariales UOCRA vigentes, con el porcentaje que se acuerde en cada certificado.'],
+    ['Obligaciones laborales y seguros', 'EL CONTRATISTA es el único empleador de su personal y deberá acreditar el cumplimiento del convenio UOCRA, la inscripción en el IERIC, la cobertura de ART con nómina actualizada, seguro de vida obligatorio y de responsabilidad civil, y el programa de seguridad e higiene de la obra (Ley 19.587 y Decreto 911/96).'],
+    ['Recepción', 'Concluidos los trabajos se labrará el acta de recepción provisoria. Transcurrido un plazo de garantía de 180 días sin observaciones, se otorgará la recepción definitiva.'],
+    ['Rescisión y jurisdicción', 'El incumplimiento grave de cualquiera de las partes habilitará la rescisión previa intimación fehaciente por 10 días. Para toda cuestión las partes se someten a los tribunales ordinarios de San Miguel de Tucumán.']];
+  return rotulo(o, 'Contrato de locación de obra', esc(c.nombre)) + `<h1>Contrato de locación de obra</h1><p class="small" style="color:#a15c00">Modelo de contrato para revisar con su asesor legal antes de firmar.</p>
+  ${cl.map(([t, x], k) => `<p class="clausula"><b>${k + 1}. ${t}.</b> ${x}</p>`).join('')}
+  <h2>Anexo: ítems y precios unitarios</h2><table><thead><tr><th>N°</th><th>Ítem</th><th>U.</th><th class="n">Cantidad</th><th class="n">P.U.</th><th class="n">Parcial</th></tr></thead><tbody>
+  ${rows.map(r => `<tr><td>${esc(r.it.cod)}</td><td>${esc(r.it.desc)}</td><td>${esc(r.it.u)}</td><td class="n">${qty(r.it.q)}</td><td class="n">${money2(precioContrato(c, r))}</td><td class="n">${money(precioContrato(c, r) * r.it.q)}</td></tr>`).join('')}
+  <tr class="tot"><td></td><td colspan="4">Monto del contrato sin IVA</td><td class="n">${money(m)}</td></tr></tbody></table>
+  <p class="clausula">En prueba de conformidad se firman dos ejemplares de un mismo tenor en San Miguel de Tucumán, a los ____ días del mes de __________ de ______.</p><div class="firmas"><div>EL COMITENTE</div><div>EL CONTRATISTA</div></div>`; };
+docs.orden = (o, k) => { const x = o.ordenes[+k], c = o.contratos.find(y => y.id === x.contrato); const its = o.items.filter(i => x.items.includes(i.cod));
+  return rotulo(o, `Orden de trabajo N° ${String(x.n).padStart(2, '0')}`, `${esc(c?.nombre || '')} · ${fDate(x.fecha)}`) + `<h1>Orden de trabajo N° ${String(x.n).padStart(2, '0')}</h1>
+  <p>Se ordena a <b>${esc(c?.contratista || '')}</b> ejecutar: <b>${esc(x.titulo)}</b>, con un plazo de ${x.plazoDias} días corridos a partir del ${fDate(x.fecha)} (hasta el ${fDate(addDays(x.fecha, x.plazoDias))}).</p>
+  <table><thead><tr><th>N°</th><th>Ítem</th><th>U.</th><th class="n">Cantidad contrato</th></tr></thead><tbody>${its.map(i => `<tr><td>${esc(i.cod)}</td><td>${esc(i.desc)}</td><td>${esc(i.u)}</td><td class="n">${qty(i.q)}</td></tr>`).join('')}</tbody></table>
+  <h2>Indicaciones</h2><p>${esc(x.obs || '—')}</p><p class="small">Los trabajos se ejecutarán según pliego de especificaciones técnicas y planos vigentes. Cualquier trabajo adicional requiere orden escrita.</p><div class="firmas"><div>Dirección técnica</div><div>Recibí conforme – contratista</div></div>`; };
+docs.pliego = o => { const cfg = S.ui.pliego || {rubros:o.rubros.map(r => r.cod)}; const rs = o.rubros.filter(r => cfg.rubros.includes(r.cod));
+  return rotulo(o, 'Pliego resumido para cotización', `Cierre: ${fDate(cfg.cierre)}`) + `<h1>Pedido de cotización</h1>
+  <p>Se solicita cotización de ${rs.length === 1 ? 'el rubro' : 'los rubros'} ${esc(rs.map(r => r.nombre).join(', '))} para la obra ${esc(o.nombre)} (${esc(o.ubicacion)}). Las cantidades son de referencia: el oferente debe verificarlas sobre planos.</p>
+  <h2>1. Condiciones de la cotización</h2><ul><li>Presentar la oferta antes del ${fDate(cfg.cierre)}, con precios unitarios sin IVA, discriminando materiales y mano de obra.</li><li>Plazo de obra estimado: ${esc(cfg.plazo)} días corridos.</li><li>Certificación quincenal por avance medido; fondo de reparo del 5 % sobre cada certificado.</li><li>Mantenimiento de oferta: 30 días.</li><li>Adjuntar constancias de ART, seguro de vida, inscripción IERIC y referencias de obras similares.</li></ul>
+  <h2>2. Especificaciones técnicas</h2>${rs.map(r => `<h3 style="margin-top:10px">${esc(r.cod)}. ${esc(r.nombre)}</h3><p class="clausula">${esc(specRubro(o, r) || 'Según planos y reglas del buen arte.')}</p>`).join('')}
+  <h2>3. Planilla de cotización</h2><table><thead><tr><th>N°</th><th>Ítem</th><th>U.</th><th class="n">Cantidad</th><th class="n" style="width:14%">P.U. material</th><th class="n" style="width:14%">P.U. mano de obra</th><th class="n" style="width:14%">Parcial</th></tr></thead><tbody>
+  ${rs.map(r => `<tr class="rub"><td>${esc(r.cod)}</td><td colspan="6">${esc(r.nombre)}</td></tr>` + o.items.filter(i => i.rubro === r.cod).map(i => `<tr><td>${esc(i.cod)}</td><td>${esc(i.desc)}</td><td>${esc(i.u)}</td><td class="n">${qty(i.q)}</td><td></td><td></td><td></td></tr>`).join('')).join('')}
+  <tr class="tot"><td></td><td colspan="5">Total cotizado sin IVA</td><td></td></tr></tbody></table><div class="firmas"><div>Firma y sello del oferente</div><div>Fecha</div></div>`; };
+docs.compras = o => { const L = compras(o);
+  return rotulo(o, 'Listado de materiales para compra anticipada', `${S.params.anticipoCompraDias} días de anticipación`) + `<h1>Listado de materiales</h1>
+  <table><thead><tr><th>Comprar antes de</th><th>Código</th><th>Insumo</th><th class="n">Cantidad</th><th>U.</th><th class="n">Envases</th><th class="n">Costo estimado</th><th>Estado</th></tr></thead><tbody>
+  ${L.map(x => `<tr><td>${fDate(x.comprarAntes)}</td><td>${esc(x.ins.cod)}</td><td>${esc(x.ins.desc)}</td><td class="n">${qty(x.q)}</td><td>${esc(x.ins.u)}</td><td class="n">${x.pres > 1 ? `${x.envases} × ${qty(x.pres)}` : ''}</td><td class="n">${money(x.costo)}</td><td>${esc(x.estado)}</td></tr>`).join('')}
+  <tr class="tot"><td colspan="6">Total estimado sin IVA</td><td class="n">${money(sum(L.map(x => x.costo)))}</td><td></td></tr></tbody></table>`; };
+views.documento = () => {
+  const o = O(), d = S.ui.doc || {type:'presupuesto'};
+  const html = (docs[d.type] || docs.presupuesto)(o, d.id);
+  return `<div class="docbar no-print"><button class="ghost" data-act="back" type="button">← Volver</button><span class="small mute">Vista de impresión en A4. Si el botón no abre el diálogo, abrí la app desde el repositorio (app/index.html) y usá Ctrl+P.</span><button data-act="print" type="button">Imprimir o guardar PDF</button></div><article class="doc">${html}</article>`;
+};
+
+/* ---------- Gráfico de curva de inversión ---------- */
+function drawCurva(el) {
+  const o = O(), PL = plan(o), W = o.semanas;
+  const draw = () => {
+    const Wd = el.clientWidth, H = el.clientHeight; if (!Wd) return;
+    const m = {l:Wd < 520 ? 44 : 64, r:Wd < 520 ? 34 : 44, t:16, b:30};
+    const iw = Wd - m.l - m.r, ih = H - m.t - m.b, T = PL.total || 1;
+    const maxA = Math.max(T, ...PL.puntos.map(p => p.v));
+    const x = w => m.l + iw * w / W, y = v => m.t + ih * (1 - v / maxA);
+    const maxS = Math.max(...PL.sem, 1), bh = ih * 0.38, bw = Math.max(2, iw / W - 3);
+    let s = '';
+    [0, .25, .5, .75, 1].forEach(f => { const yy = y(f * maxA); s += `<line x1="${m.l}" x2="${Wd - m.r}" y1="${yy}" y2="${yy}" stroke="var(--rule)"/><text x="${m.l - 6}" y="${yy + 4}" text-anchor="end">${(f * maxA / 1e6).toLocaleString('es-AR', {maximumFractionDigits:f * maxA / 1e6 < 10 ? 1 : 0})}M</text><text x="${Wd - m.r + 6}" y="${yy + 4}">${Math.round(f * maxA / T * 100)}%</text>`; });
+    PL.sem.forEach((v, w) => { const h = bh * v / maxS; s += `<rect x="${x(w) + 1.5}" y="${m.t + ih - h}" width="${bw}" height="${h}" fill="var(--plan)" opacity=".35"/>`; });
+    const step = Wd < 520 ? Math.ceil(W / 6) : Math.ceil(W / 14);
+    for (let w = 0; w < W; w += step) s += `<text x="${x(w + .5)}" y="${H - 8}" text-anchor="middle">S${w + 1}</text>`;
+    const pts = [[x(0), y(0)], ...PL.acum.map((v, w) => [x(w + 1), y(v)])];
+    s += `<polyline points="${pts.map(p => p.join(',')).join(' ')}" fill="none" stroke="var(--plan)" stroke-width="2.5"/>`;
+    if (PL.puntos.length) {
+      const rp = [[x(0), y(0)], ...PL.puntos.map(p => [x(Math.min(p.w, W)), y(p.v)])];
+      s += `<polyline points="${rp.map(p => p.join(',')).join(' ')}" fill="none" stroke="var(--brick)" stroke-width="3"/>` + rp.slice(1).map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="var(--brick)"/>`).join('');
+      const last = PL.puntos[PL.puntos.length - 1], lx = x(Math.min(last.w, W)), ly = y(last.v);
+      const wPlan = Math.min(W - 1, Math.floor(last.w)), planV = PL.acum[wPlan] || 0;
+      s += `<text x="${lx + 8}" y="${ly - 8}" style="fill:var(--brick);font-weight:700">Cert. ${Math.round(last.v / T * 100)}% · plan ${Math.round(planV / T * 100)}%</text>`;
+    }
+    el.innerHTML = `<svg role="img" aria-label="Curva de inversión">${s}</svg>`;
+  };
+  draw(); const ro = new ResizeObserver(draw); ro.observe(el); observers.push(ro);
+}
+
+/* ---------- Render y eventos ---------- */
+let pending = false;
+function queueRender() { if (pending) return; pending = true; setTimeout(() => { pending = false; render(); }, 0); }
+function route() { const h = location.hash.slice(1); return views[h] ? h : 'inicio'; }
+function render() {
+  const act = document.activeElement, key = act?.dataset?.set || (act?.dataset?.cod ? act.dataset.act + act.dataset.cod : null) || act?.id, selS = act?.selectionStart;
+  const sy = window.scrollY, scrollers = [...document.querySelectorAll('.scroll,.list')].map(e => [e.scrollTop, e.scrollLeft]);
+  observers.forEach(o => o.disconnect()); observers = [];
+  const r = route();
+  $('#obraSel').innerHTML = S.obras.map(o => `<option value="${esc(o.id)}" ${o.id === S.obraId ? 'selected' : ''}>${esc(o.nombre)}</option>`).join('');
+  document.querySelectorAll('#nav a').forEach(a => a.setAttribute('aria-current', a.getAttribute('href') === '#' + r ? 'page' : 'false'));
+  const main = $('#main');
+  try { main.innerHTML = views[r](); } catch (e) { console.error(e); main.innerHTML = `<p class="over">Error al mostrar esta vista: ${esc(e.message)}</p>`; }
+  main.querySelectorAll('[data-chart=curva]').forEach(drawCurva);
+  const sc = [...document.querySelectorAll('.scroll,.list')]; if (sc.length === scrollers.length) sc.forEach((e, i) => { e.scrollTop = scrollers[i][0]; e.scrollLeft = scrollers[i][1]; });
+  if (render.last === r) window.scrollTo(0, sy); render.last = r;
+  if (key) { const el = [...main.querySelectorAll('input,select,textarea')].find(e => (e.dataset.set || (e.dataset.cod ? e.dataset.act + e.dataset.cod : null) || e.id) === key); if (el) { el.focus({preventScroll:true}); try { if (selS != null) el.setSelectionRange(selS, selS); } catch (e) {} } }
+  $('#undoBtn').disabled = !hist.length;
+}
+function setPath(path, raw, t) {
+  const ks = path.split('.'); let o = S;
+  for (let i = 0; i < ks.length - 1; i++) { o = o[ks[i]] ??= (/^\d+$/.test(ks[i + 1]) ? [] : {}); }
+  const k = ks[ks.length - 1];
+  let v = raw;
+  if (t === 'num') v = parseNum(raw); else if (t === 'pct') v = parseNum(raw) / 100;
+  else if (t === 'apu') v = raw === '' ? null : raw; else if (t === 'bool') v = raw === '1';
+  else if (t === 'list') v = raw.split(',').map(x => x.trim()).filter(Boolean);
+  if (t === 'lines') { O().obs = raw.split('\n').map(x => x.trim()).filter(Boolean); return; }
+  o[k] = v;
+  if (path.endsWith('.semanas')) { const o2 = O(); o2.semanas = Math.max(1, Math.min(104, Math.round(v))); o2.items.forEach(i => { i.plan = (i.plan || []).slice(0, o2.semanas); while (i.plan.length < o2.semanas) i.plan.push(0); }); }
+}
+const main = $('#main');
+main.addEventListener('change', e => {
+  const el = e.target;
+  if (el.dataset.set) { snapshot(); setPath(el.dataset.set, el.value, el.dataset.t || (el.tagName === 'SELECT' ? 'text' : el.classList.contains('num') ? 'num' : 'text')); return commit(); }
+  const a = el.dataset.act, o = O();
+  if (a === 'medir' || a === 'medirPct') {
+    snapshot(); const c = o.certificados[+el.dataset.ci];
+    const v = a === 'medir' ? +el.dataset.ant + parseNum(el.value) : parseNum(el.value) / 100 * +el.dataset.q;
+    if (v) c.medicion[el.dataset.cod] = Math.round(v * 1e6) / 1e6; else delete c.medicion[el.dataset.cod];
+    const it = o.items.find(i => i.cod === el.dataset.cod); if (it && v - it.q > 1e-6) toast(`Atención: el ítem ${it.cod} supera el 100 % de su cantidad.`);
+    return commit();
+  }
+  if (a === 'addMat' || a === 'addMo') { if (!el.value) return; snapshot(); S.apus[+el.dataset.k][a === 'addMat' ? 'mat' : 'mo'].push({cod:el.value, cc:1}); return commit(); }
+  if (a === 'pliegoRubro') { const cf = S.ui.pliego; cf.rubros = el.checked ? [...cf.rubros, el.value] : cf.rubros.filter(x => x !== el.value); return commit(); }
+  if (a === 'contratoRubro') { snapshot(); const c = o.contratos.find(x => x.id === S.ui.contrato) || o.contratos[0]; c.rubros = el.checked ? [...c.rubros, el.value] : c.rubros.filter(x => x !== el.value); return commit(); }
+  if (el.id === 'selContrato') { S.ui.contrato = el.value; S.ui.cert = null; return commit(); }
+  if (el.id === 'plCierre') { S.ui.pliego.cierre = el.value; return commit(); }
+  if (el.id === 'plPlazo') { S.ui.pliego.plazo = parseNum(el.value); return commit(); }
+});
+main.addEventListener('input', e => {
+  if (e.target.id === 'qIns') { S.ui.qIns = e.target.value; queueRender(); }
+  if (e.target.id === 'qApu') { S.ui.qApu = e.target.value; queueRender(); }
+});
+main.addEventListener('click', e => {
+  const b = e.target.closest('button,[data-contrato],[data-cert],a[data-contrato-go]'); if (!b) return;
+  const o = O();
+  if (b.dataset.doc) { S.ui.doc = {type:b.dataset.doc, id:b.dataset.id, from:route()}; location.hash = 'documento'; return; }
+  if (b.dataset.apu != null && b.tagName === 'BUTTON') { S.ui.apu = b.dataset.apu; return queueRender(); }
+  if (b.dataset.contratoGo) { S.ui.contrato = b.dataset.contratoGo; return; }
+  if (b.dataset.contrato && b.tagName === 'TR') { S.ui.contrato = b.dataset.contrato; return queueRender(); }
+  if (b.dataset.cert != null && b.tagName === 'TR') { S.ui.cert = +b.dataset.cert; return queueRender(); }
+  const a = b.dataset.act;
+  if (a === 'back') { location.hash = S.ui.doc?.from || 'inicio'; }
+  else if (a === 'print') { try { window.print(); } catch (err) { toast('La impresión no está disponible en esta vista previa.'); } }
+  else if (a === 'delLinea') { snapshot(); S.apus[+b.dataset.k][b.dataset.s].splice(+b.dataset.j, 1); commit(); }
+  else if (a === 'newApu') { snapshot(); const id = Math.max(0, ...S.apus.map(x => +x.id || 0)) + 1; S.apus.push({id, desc:'Nuevo análisis', u:'m2', rubro:'Obra civil', mat:[], mo:[], eq:[], puHoja:0}); S.ui.apu = String(id); commit(); }
+  else if (a === 'addInsumo') { snapshot(); S.insumos.unshift({cod:'N' + Date.now().toString(36).toUpperCase(), tipo:'Otros', desc:'Nuevo insumo', pres:1, u:'u', pu:0}); S.ui.qIns = ''; commit(); }
+  else if (a === 'addIndice') { snapshot(); const l = S.indices[S.indices.length - 1]; const [y, m] = l.mes.split('-').map(Number); const d = new Date(y, m, 1); S.indices.push({mes:`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`, valor:l.valor}); commit(); }
+  else if (a === 'addItem') { snapshot(); const r = o.rubros[o.rubros.length - 1] || (o.rubros.push({cod:'1', nombre:'General'}), o.rubros[0]); const n = o.items.filter(i => i.rubro === r.cod).length + 1; o.items.push({cod:`${r.cod}.${n}`, rubro:r.cod, desc:'Nuevo ítem', u:'m2', q:1, apu:null, pumat:0, pumo:0, plan:Array(o.semanas).fill(0)}); commit(); toast(`Ítem ${r.cod}.${n} agregado al rubro ${r.nombre}.`); }
+  else if (a === 'csv') { const P = presu(o); const t = ['N°;Rubro;Ítem;Unidad;Cantidad;PU material;PU mano de obra;Parcial', ...P.rows.map(r => [r.it.cod, o.rubros.find(x => x.cod === r.it.rubro)?.nombre, r.it.desc, r.it.u, inNum(r.it.q), inNum(Math.round(r.pumat * 100) / 100), inNum(Math.round(r.pumo * 100) / 100), inNum(Math.round(r.parc))].join(';'))].join('\n');
+    navigator.clipboard?.writeText(t).then(() => toast('Presupuesto copiado como CSV (separador ;).'), () => toast('No se pudo copiar.')); }
+  else if (a === 'newContrato') { snapshot(); const id = 'C' + (o.contratos.length + 1); o.contratos.push({id, nombre:`Subcontrato ${o.contratos.length + 1}`, contratista:'A designar', cuit:'', tipo:'MATMO', rubros:[], fondoReparo:0.05, anticipo:0.2, plazoDias:30, fecha:today(), modalidad:'Unidad de medida', pago:'Certificados quincenales por avance medido.', redet:{activa:false, base:today().slice(0, 7)}}); S.ui.contrato = id; commit(); }
+  else if (a === 'newOrden') { snapshot(); const c = o.contratos.find(x => x.id === S.ui.contrato) || o.contratos[0]; o.ordenes.push({n:o.ordenes.length + 1, contrato:c.id, fecha:today(), titulo:'Nueva orden de trabajo', items:[], plazoDias:15, obs:''}); commit(); }
+  else if (a === 'newCert') { const c = o.contratos.find(x => x.id === S.ui.contrato) || o.contratos[0]; const ch = o.certificados.filter(x => x.contrato === c.id).sort((p, q) => p.n - q.n); const last = ch[ch.length - 1];
+    snapshot(); const n = last ? last.n + 1 : 0; o.certificados.push({n, contrato:c.id, fecha:last ? addDays(last.fecha, 14) : today(), medicion:{...(last?.medicion || {})}, precios:{...(last?.precios || {})}, actualizacion:0}); S.ui.cert = n; commit(); toast(`Certificado N° ${String(n).padStart(2, '0')} creado a partir del acumulado anterior.`); }
+});
+$('#obraSel').addEventListener('change', e => { S.obraId = e.target.value; S.ui.contrato = null; S.ui.cert = null; commit(); });
+$('#undoBtn').addEventListener('click', () => { const t = hist.pop(); if (!t) return; S = JSON.parse(t); save(); render(); toast('Cambio deshecho.'); });
+$('#menuBtn').addEventListener('click', () => {
+  const m = $('#modal'); m.hidden = false;
+  m.innerHTML = `<div class="box" role="dialog" aria-modal="true" aria-label="Datos"><h2 style="margin-top:0">Datos</h2><p class="small mute">Los cambios se guardan en este navegador. Exportá un respaldo para pasarlos a otra computadora.</p>
+  <div style="display:grid;gap:8px;margin-top:12px"><button data-m="new" type="button">Nueva obra vacía</button><button class="ghost" data-m="dup" type="button">Duplicar la obra actual</button><button class="ghost" data-m="exp" type="button">Exportar respaldo (.json)</button>
+  <label class="btn ghost" style="justify-content:center">Importar respaldo<input type="file" accept=".json,application/json" data-m="imp" hidden></label>
+  <button class="ghost" data-m="reset" type="button">Volver a los datos de las planillas</button><button class="ghost" data-m="close" type="button">Cerrar</button></div></div>`;
+});
+$('#modal').addEventListener('click', e => {
+  const k = e.target.dataset?.m; if (e.target.id === 'modal' || k === 'close') { $('#modal').hidden = true; return; } if (!k || k === 'imp') return;
+  const o = O();
+  if (k === 'new') { snapshot(); const id = 'o' + Date.now().toString(36); S.obras.push({id, nombre:'Obra nueva', etapa:'', comitente:'', ubicacion:'San Miguel de Tucumán', sup:0, fechaPresu:today(), inicio:today(), semanas:12, rubros:[{cod:'1', nombre:'Trabajos preliminares'}], items:[], contratos:[], certificados:[], ordenes:[], compras:{}, gastos:{}, specs:{}, obs:['Los precios no incluyen IVA.']}); S.obraId = id; location.hash = 'presupuesto'; }
+  if (k === 'dup') { snapshot(); const c = JSON.parse(JSON.stringify(o)); c.id = 'o' + Date.now().toString(36); c.nombre += ' (copia)'; c.certificados = []; S.obras.push(c); S.obraId = c.id; }
+  if (k === 'exp') { try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(S, null, 1)], {type:'application/json'})); a.download = `presupuesto-obra-${today()}.json`; a.click(); } catch (err) { toast('La descarga no está disponible en esta vista previa.'); } }
+  if (k === 'reset') { snapshot(); S = fromSeed(); toast('Datos restablecidos desde las planillas. Podés deshacer.'); }
+  $('#modal').hidden = true; commit();
+});
+$('#modal').addEventListener('change', e => {
+  if (e.target.dataset.m !== 'imp' || !e.target.files[0]) return;
+  e.target.files[0].text().then(t => { const v = JSON.parse(t); if (!v.obras) throw new Error('archivo sin obras'); snapshot(); S = v; $('#modal').hidden = true; commit(); toast('Respaldo importado.'); }).catch(err => toast('No se pudo importar: ' + err.message));
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $('#modal').hidden = true; if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); $('#undoBtn').click(); } });
+window.addEventListener('hashchange', () => { render(); $('#main').focus({preventScroll:true}); window.scrollTo(0, 0); });
+
+S = load();
+S.ui ||= {};
+render();
+}
