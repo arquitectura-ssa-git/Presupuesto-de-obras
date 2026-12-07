@@ -392,6 +392,18 @@ views.compras = () => {
 };
 
 const PLIEGO_MAP = [['Movimientos de suelos y trabajos preliminares', /prelim|suelo|demol|limpieza|varios/i], ['Estructura resistente', /hormig|estruct/i], ['Cubierta', /cubierta|techo/i], ['Mampostería', /mampost|tabique/i], ['Aislaciones', /aislac|impermeab/i], ['Revoques', /revoque/i], ['Contrapisos', /contrapiso/i], ['Carpetas', /carpeta/i], ['Pisos', /piso/i], ['Cielorrasos', /cielorr/i], ['Revestimientos', /revestim/i]];
+const COND_GEN = [
+  'Orden y limpieza: el contratista mantendrá el sector de trabajo ordenado y limpio, retirará escombros y sobrantes al final de cada jornada y dejará la obra limpia al terminar sus trabajos.',
+  'Elementos de protección personal: todo el personal usará casco, calzado de seguridad, guantes, protección ocular y auditiva según la tarea, y arnés con línea de vida en trabajos de altura. El contratista los provee y controla su uso.',
+  'Higiene y seguridad: cumplimiento de la Ley 19.587 y el Decreto 911/96, con programa de seguridad aprobado por la ART, capacitación del personal y responsable de seguridad designado.',
+  'Seguros: ART con nómina del personal y cláusula de no repetición a favor del comitente y la dirección de obra, seguro de vida obligatorio, accidentes personales para quienes no estén en relación de dependencia y responsabilidad civil hacia terceros.',
+  'Documentación laboral: alta temprana, inscripción en el IERIC y cumplimiento del convenio UOCRA. Se presentará la nómina actualizada antes del ingreso a obra.',
+  'Horarios y accesos: lunes a viernes de 7 a 17 h y sábados de 7 a 13 h, salvo autorización. Se respetará el reglamento del barrio o consorcio.',
+  'Obrador y servicios: el contratista usará los espacios que asigne la dirección de obra. El consumo de agua y energía de obra corre por cuenta de quien se indique en el contrato.',
+  'Herramientas y equipos: a cargo del contratista, en buen estado y con protecciones reglamentarias.',
+  'Daños: el contratista reparará a su costo los daños que cause a la obra, a construcciones existentes o a linderos.',
+  'Dirección de obra: los trabajos se ejecutarán según sus indicaciones, asentadas en el libro de órdenes de servicio. Cualquier trabajo adicional requiere orden escrita previa.'];
+const condGen = o => o.condGen ?? COND_GEN.join('\n');
 const pliegoBase = r => S.pliego[(PLIEGO_MAP.find(([, re]) => re.test(r.nombre)) || [])[0]] || '';
 const specRubro = (o, r) => (o.specs[r.cod] || '').trim();
 views.pliego = () => {
@@ -400,7 +412,8 @@ views.pliego = () => {
   return head('Pliego resumido para cotizar', 'Elegí los rubros que vas a pedir cotizar. El documento lleva alcance y cantidades sin precios, especificaciones técnicas por rubro y una planilla de cotización en blanco.', `<button data-doc="pliego">Ver e imprimir el pliego</button>`) +
   `<div class="cols"><section class="panel"><h3>Rubros incluidos</h3>${o.rubros.map(r => `<label style="display:flex;gap:8px;align-items:center;min-height:36px"><input type="checkbox" data-act="pliegoRubro" value="${esc(r.cod)}" ${cfg.rubros.includes(r.cod) ? 'checked' : ''}> ${esc(r.cod)} · ${esc(r.nombre)} <span class="mute small">(${o.items.filter(i => i.rubro === r.cod).length} ítems)</span></label>`).join('')}
   <div class="grid-f"><label class="f">Cierre de cotización<input type="date" id="plCierre" value="${esc(cfg.cierre)}"></label><label class="f">Plazo de obra<span style="display:flex;gap:6px"><input id="plPlazo" class="num" inputmode="decimal" value="${esc(inNum(cfg.plazo))}"><select id="plPlazoU" aria-label="Unidad del plazo">${Object.entries(PLAZO_U).map(([k, v]) => `<option value="${k}" ${(cfg.plazoU || 'dias') === k ? 'selected' : ''}>${v[1][0].toUpperCase() + v[1].slice(1)}</option>`).join('')}</select></span></label></div></section>
-  <section class="panel"><h3>Observaciones por rubro</h3><p class="small mute">Escribí solo lo particular de esta obra para cada rubro. Lo que dejes vacío no aparece en el pliego. Si querés partir de un texto, usá "Insertar texto del pliego base".</p>
+  <section class="panel"><h3>Condiciones generales</h3><p class="small mute">Una condición por línea. Se imprimen en todos los pedidos de cotización de esta obra.</p><textarea data-set="${P_('condGen')}" data-t="text" style="min-height:220px">${esc(condGen(o))}</textarea>${o.condGen != null ? '<button class="ghost" type="button" data-act="resetCond" style="margin-top:4px;min-height:32px;font-size:13px">Volver al texto modelo</button>' : ''}
+  <h3 style="margin-top:18px">Observaciones por rubro</h3><p class="small mute">Escribí solo lo particular de esta obra para cada rubro. Lo que dejes vacío no aparece en el pliego. Si querés partir de un texto, usá "Insertar texto del pliego base".</p>
   ${o.rubros.filter(r => cfg.rubros.includes(r.cod)).map(r => `<label class="f" style="margin-top:10px"><b>${esc(r.nombre)}</b><textarea data-set="${P_('specs', r.cod)}" data-t="text" style="min-height:64px" placeholder="Observaciones para ${esc(r.nombre.toLowerCase())}">${esc(specRubro(o, r))}</textarea></label>${pliegoBase(r) && !specRubro(o, r) ? `<button class="ghost" type="button" data-act="insPliego" data-r="${esc(r.cod)}" style="margin-top:4px;min-height:32px;font-size:13px">Insertar texto del pliego base</button>` : ''}`).join('')}</section></div>`;
 };
 
@@ -527,8 +540,9 @@ docs.pliego = o => { const cfg = S.ui.pliego || {rubros:o.rubros.map(r => r.cod)
   return rotulo(o, 'Pliego resumido para cotización', `Cierre: ${fDate(cfg.cierre)}`) + `<h1>Pedido de cotización</h1>
   <p>Se solicita cotización de ${rs.length === 1 ? 'el rubro' : 'los rubros'} ${esc(rs.map(r => r.nombre).join(', '))} para la obra ${esc(o.nombre)} (${esc(o.ubicacion)}). Las cantidades son de referencia: el oferente debe verificarlas sobre planos.</p>
   <h2>1. Condiciones de la cotización</h2><ul><li>Presentar la oferta antes del ${fDate(cfg.cierre)}, con precios unitarios sin IVA, discriminando materiales y mano de obra.</li><li>Plazo de obra estimado: ${esc(plazoTxt({plazoDias:cfg.plazo, plazoU:cfg.plazoU}))}.</li><li>Certificación quincenal por avance medido; fondo de reparo del 5 % sobre cada certificado.</li><li>Mantenimiento de oferta: 30 días.</li><li>Adjuntar constancias de ART, seguro de vida, inscripción IERIC y referencias de obras similares.</li></ul>
-  <h2>2. Especificaciones técnicas</h2><p class="clausula">Los trabajos se ejecutarán según planos, pliego de especificaciones técnicas de la obra y reglas del buen arte.</p>${rs.filter(r => specRubro(o, r)).length ? `<h3 style="margin-top:10px">Observaciones por rubro</h3>${rs.filter(r => specRubro(o, r)).map(r => `<p class="clausula"><b>${esc(r.cod)}. ${esc(r.nombre)}:</b> ${esc(specRubro(o, r))}</p>`).join('')}` : ''}
-  <h2>3. Planilla de cotización</h2><table><thead><tr><th>N°</th><th>Ítem</th><th>U.</th><th class="n">Cantidad</th><th class="n" style="width:14%">P.U. material</th><th class="n" style="width:14%">P.U. mano de obra</th><th class="n" style="width:14%">Parcial</th></tr></thead><tbody>
+  <h2>2. Condiciones generales</h2><ul>${condGen(o).split('\n').map(x => x.trim()).filter(Boolean).map(x => `<li class="clausula">${esc(x)}</li>`).join('')}</ul>
+  <h2>3. Especificaciones técnicas</h2><p class="clausula">Los trabajos se ejecutarán según planos, pliego de especificaciones técnicas de la obra y reglas del buen arte.</p>${rs.filter(r => specRubro(o, r)).length ? `<h3 style="margin-top:10px">Observaciones por rubro</h3>${rs.filter(r => specRubro(o, r)).map(r => `<p class="clausula"><b>${esc(r.cod)}. ${esc(r.nombre)}:</b> ${esc(specRubro(o, r))}</p>`).join('')}` : ''}
+  <h2>4. Planilla de cotización</h2><table><thead><tr><th>N°</th><th>Ítem</th><th>U.</th><th class="n">Cantidad</th><th class="n" style="width:14%">P.U. material</th><th class="n" style="width:14%">P.U. mano de obra</th><th class="n" style="width:14%">Parcial</th></tr></thead><tbody>
   ${rs.map(r => `<tr class="rub"><td>${esc(r.cod)}</td><td colspan="6">${esc(r.nombre)}</td></tr>` + o.items.filter(i => i.rubro === r.cod).map(i => `<tr><td>${esc(i.cod)}</td><td>${esc(i.desc)}</td><td>${esc(i.u)}</td><td class="n">${qty(i.q)}</td><td></td><td></td><td></td></tr>`).join('')).join('')}
   <tr class="tot"><td></td><td colspan="5">Total cotizado sin IVA</td><td></td></tr></tbody></table><div class="firmas"><div>Firma y sello del oferente</div><div>Fecha</div></div>`; };
 docs.pedido = o => {
@@ -654,6 +668,7 @@ main.addEventListener('click', e => {
   else if (a === 'print') { try { window.print(); } catch (err) { toast('La impresión no está disponible en esta vista previa.'); } }
   else if (a === 'delLinea') { snapshot(); S.apus[+b.dataset.k][b.dataset.s].splice(+b.dataset.j, 1); commit(); }
   else if (a === 'newApu') { snapshot(); const id = Math.max(0, ...S.apus.map(x => +x.id || 0)) + 1; S.apus.push({id, desc:'Nuevo análisis', u:'m2', rubro:'Obra civil', mat:[], mo:[], eq:[], puHoja:0}); S.ui.apu = String(id); commit(); }
+  else if (a === 'resetCond') { snapshot(); delete o.condGen; commit(); }
   else if (a === 'insPliego') { snapshot(); const r = o.rubros.find(x => x.cod === b.dataset.r); o.specs[r.cod] = pliegoBase(r); commit(); }
   else if (a === 'addJornal') { snapshot(); const n = S.jornales.filter(j => j.cod.startsWith('MOC')).length + 1; S.jornales.push({...MOC, cod:'MOC' + n, desc:'Contratista ' + n + ' (presupuesto global)'}); commit(); }
   else if (a === 'addInsumo') { snapshot(); S.insumos.unshift({cod:'N' + Date.now().toString(36).toUpperCase(), tipo:'Otros', desc:'Nuevo insumo', pres:1, u:'u', pu:0}); S.ui.qIns = ''; commit(); }
