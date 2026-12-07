@@ -378,7 +378,8 @@ views.compras = () => {
   const total = sum(L.map(x => x.costo));
   const grupos = {}; L.forEach(x => (grupos[x.semana] ||= []).push(x));
   return head('Compras anticipadas', `Materiales calculados como cómputo × coeficiente de consumo de cada análisis, agrupados por el período del plan en que se necesitan.`,
-    L.length ? `<button data-doc="compras">Imprimir pedido de materiales</button>` : '') +
+    L.length ? (() => { const provs = [...new Set(L.map(x => o.compras[x.ins.cod]?.proveedor).filter(Boolean))];
+      return `<button data-doc="compras">Listado interno</button><select id="selProv" aria-label="Proveedor del pedido"><option value="">Pedido: todos los pendientes</option>${provs.map(v => `<option ${S.ui.prov === v ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select><button class="brick" data-doc="pedido">Pedido para proveedor</button>`; })() : '') +
   (L.length ? `<div class="figs"><div class="fig-n"><div class="l">Materiales a comprar</div><div class="v">${money(total)}</div><div class="d">${L.length} insumos</div></div>
     <div class="fig-n"><div class="l">Comprados o en depósito</div><div class="v">${L.filter(x => x.estado !== 'Pendiente').length}</div><div class="d">de ${L.length}</div></div>
     <div class="fig-n"><div class="l">Primera entrega en obra</div><div class="v">${fDate(L[0].comprarAntes)}</div><div class="d">${S.params.anticipoCompraDias} días antes de su uso</div></div></div>` : '') +
@@ -529,6 +530,18 @@ docs.pliego = o => { const cfg = S.ui.pliego || {rubros:o.rubros.map(r => r.cod)
   <h2>3. Planilla de cotización</h2><table><thead><tr><th>N°</th><th>Ítem</th><th>U.</th><th class="n">Cantidad</th><th class="n" style="width:14%">P.U. material</th><th class="n" style="width:14%">P.U. mano de obra</th><th class="n" style="width:14%">Parcial</th></tr></thead><tbody>
   ${rs.map(r => `<tr class="rub"><td>${esc(r.cod)}</td><td colspan="6">${esc(r.nombre)}</td></tr>` + o.items.filter(i => i.rubro === r.cod).map(i => `<tr><td>${esc(i.cod)}</td><td>${esc(i.desc)}</td><td>${esc(i.u)}</td><td class="n">${qty(i.q)}</td><td></td><td></td><td></td></tr>`).join('')).join('')}
   <tr class="tot"><td></td><td colspan="5">Total cotizado sin IVA</td><td></td></tr></tbody></table><div class="firmas"><div>Firma y sello del oferente</div><div>Fecha</div></div>`; };
+docs.pedido = o => {
+  const prov = S.ui.prov || '';
+  const L = compras(o).filter(x => !['Comprado', 'En depósito'].includes(x.estado) && (!prov || o.compras[x.ins.cod]?.proveedor === prov));
+  return `<div class="rotulo" style="grid-template-columns:2fr 1fr"><div><span class="k">Pedido de materiales</span><span class="t">${prov ? 'Proveedor: ' + esc(prov) : 'Pedido de cotización y entrega'}</span><br>Fecha del pedido: ${fDate(today())}</div>
+    <div><span class="k">Lugar de entrega</span>${esc(o.ubicacion)}<br><span class="k">Referencia</span>Pedido N° ${today().replace(/-/g, '').slice(2)}</div></div>
+  <h1>Pedido de materiales</h1><p>Solicitamos cotización y entrega en obra de los siguientes materiales, respetando las fechas indicadas. Indicar precio unitario sin IVA, marca, plazo de entrega y condiciones de pago.</p>
+  <table><thead><tr><th>N°</th><th>Material</th><th class="n">Cantidad</th><th>U.</th><th class="n">Envases</th><th>Entregar en obra antes del</th><th class="n" style="width:13%">P.U. cotizado</th><th class="n" style="width:13%">Total</th></tr></thead><tbody>
+  ${L.map((x, k) => `<tr><td>${k + 1}</td><td>${esc(x.ins.desc)}</td><td class="n">${qty(x.q)}</td><td>${esc(x.ins.u)}</td><td class="n">${x.pres > 1 ? `${x.envases} × ${qty(x.pres)}` : ''}</td><td>${fDate(x.comprarAntes)}</td><td></td><td></td></tr>`).join('') || '<tr><td colspan="8">No hay materiales pendientes para este proveedor.</td></tr>'}
+  <tr class="tot"><td></td><td colspan="6">Total cotizado sin IVA</td><td></td></tr></tbody></table>
+  <h2>Condiciones</h2><ul><li>Entrega en obra, en horario a coordinar. Descarga a cargo del proveedor salvo acuerdo.</li><li>Se aceptan marcas equivalentes previa consulta.</li><li>Facturar a nombre que se indicará al confirmar el pedido.</li></ul>
+  <div class="firmas"><div>Solicitado por</div><div>Conformidad del proveedor</div></div>`;
+};
 docs.compras = o => { const L = compras(o);
   return rotulo(o, 'Listado de materiales para compra anticipada', `${S.params.anticipoCompraDias} días de anticipación`) + `<h1>Listado de materiales</h1>
   <table><thead><tr><th>Entregar en obra antes del</th><th>Insumo</th><th class="n">Cantidad</th><th>U.</th><th class="n">Envases</th><th class="n">Costo estimado</th><th>Estado</th></tr></thead><tbody>
@@ -617,6 +630,7 @@ main.addEventListener('change', e => {
   if (a === 'pliegoRubro') { const cf = S.ui.pliego; cf.rubros = el.checked ? [...cf.rubros, el.value] : cf.rubros.filter(x => x !== el.value); return commit(); }
   if (a === 'contratoRubro') { snapshot(); const c = o.contratos.find(x => x.id === S.ui.contrato) || o.contratos[0]; c.rubros = el.checked ? [...c.rubros, el.value] : c.rubros.filter(x => x !== el.value); return commit(); }
   if (a === 'periodo') { snapshot(); cambiarPeriodo(o, el.value); toast(`Plan pasado a ${pL(o).pl}.`); return commit(); }
+  if (el.id === 'selProv') { S.ui.prov = el.value; return; }
   if (el.id === 'selContrato') { S.ui.contrato = el.value; S.ui.cert = null; return commit(); }
   if (el.id === 'plCierre') { S.ui.pliego.cierre = el.value; return commit(); }
   if (el.id === 'plPlazo') { S.ui.pliego.plazo = parseNum(el.value); return commit(); }
