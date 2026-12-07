@@ -376,9 +376,9 @@ views.compras = () => {
     L.length ? `<button data-doc="compras">Imprimir pedido de materiales</button>` : '') +
   (L.length ? `<div class="figs"><div class="fig-n"><div class="l">Materiales a comprar</div><div class="v">${money(total)}</div><div class="d">${L.length} insumos</div></div>
     <div class="fig-n"><div class="l">Comprados o en depósito</div><div class="v">${L.filter(x => x.estado !== 'Pendiente').length}</div><div class="d">de ${L.length}</div></div>
-    <div class="fig-n"><div class="l">Primera compra</div><div class="v">${fDate(L[0].comprarAntes)}</div><div class="d">${S.params.anticipoCompraDias} días antes de su uso</div></div></div>` : '') +
+    <div class="fig-n"><div class="l">Primera entrega en obra</div><div class="v">${fDate(L[0].comprarAntes)}</div><div class="d">${S.params.anticipoCompraDias} días antes de su uso</div></div></div>` : '') +
   (sinApu ? `<p class="small mute">${sinApu} ítems no tienen análisis de precios vinculado y no generan materiales. Vinculalos en Cómputo y presupuesto.</p>` : '') +
-  (L.length ? `<div class="scroll"><table><thead><tr><th>Comprar antes de</th><th>Insumo</th><th class="n">Cantidad</th><th>U.</th><th class="n">Envases</th><th class="n">Costo est.</th><th>Para ítems</th><th>Estado</th><th>Proveedor</th></tr></thead><tbody>
+  (L.length ? `<div class="scroll"><table><thead><tr><th>Entregar en obra antes del</th><th>Insumo</th><th class="n">Cantidad</th><th>U.</th><th class="n">Envases</th><th class="n">Costo est.</th><th>Para ítems</th><th>Estado</th><th>Proveedor</th></tr></thead><tbody>
   ${Object.entries(grupos).map(([w, xs]) => `<tr class="rub"><td colspan="9">${pL(o).uno} ${+w + 1} · uso desde ${fDate(pIni(o, w))} · ${money(sum(xs.map(x => x.costo)))}</td></tr>` + xs.map(x => `<tr><td>${fDate(x.comprarAntes)}</td><td>${esc(x.ins.desc)}</td><td class="n">${qty(x.q)}</td><td>${esc(x.ins.u)}</td><td class="n">${x.pres > 1 ? `${x.envases} × ${qty(x.pres)}` : ''}</td><td class="n">${money(x.costo)}</td><td class="small">${esc([...new Set(x.items)].join(', '))}</td>
   <td><select data-set="${P_('compras', x.ins.cod, 'estado')}" data-t="text">${['Pendiente','Pedido','Comprado','En depósito'].map(e => `<option ${e === x.estado ? 'selected' : ''}>${e}</option>`).join('')}</select></td>
   <td><input class="txt" data-set="${P_('compras', x.ins.cod, 'proveedor')}" value="${esc(o.compras[x.ins.cod]?.proveedor || '')}" placeholder="—"></td></tr>`).join('')).join('')}
@@ -526,9 +526,9 @@ docs.pliego = o => { const cfg = S.ui.pliego || {rubros:o.rubros.map(r => r.cod)
   <tr class="tot"><td></td><td colspan="5">Total cotizado sin IVA</td><td></td></tr></tbody></table><div class="firmas"><div>Firma y sello del oferente</div><div>Fecha</div></div>`; };
 docs.compras = o => { const L = compras(o);
   return rotulo(o, 'Listado de materiales para compra anticipada', `${S.params.anticipoCompraDias} días de anticipación`) + `<h1>Listado de materiales</h1>
-  <table><thead><tr><th>Comprar antes de</th><th>Código</th><th>Insumo</th><th class="n">Cantidad</th><th>U.</th><th class="n">Envases</th><th class="n">Costo estimado</th><th>Estado</th></tr></thead><tbody>
-  ${L.map(x => `<tr><td>${fDate(x.comprarAntes)}</td><td>${esc(x.ins.cod)}</td><td>${esc(x.ins.desc)}</td><td class="n">${qty(x.q)}</td><td>${esc(x.ins.u)}</td><td class="n">${x.pres > 1 ? `${x.envases} × ${qty(x.pres)}` : ''}</td><td class="n">${money(x.costo)}</td><td>${esc(x.estado)}</td></tr>`).join('')}
-  <tr class="tot"><td colspan="6">Total estimado sin IVA</td><td class="n">${money(sum(L.map(x => x.costo)))}</td><td></td></tr></tbody></table>`; };
+  <table><thead><tr><th>Entregar en obra antes del</th><th>Insumo</th><th class="n">Cantidad</th><th>U.</th><th class="n">Envases</th><th class="n">Costo estimado</th><th>Estado</th></tr></thead><tbody>
+  ${L.map(x => `<tr><td>${fDate(x.comprarAntes)}</td><td>${esc(x.ins.desc)}</td><td class="n">${qty(x.q)}</td><td>${esc(x.ins.u)}</td><td class="n">${x.pres > 1 ? `${x.envases} × ${qty(x.pres)}` : ''}</td><td class="n">${money(x.costo)}</td><td>${esc(x.estado)}</td></tr>`).join('')}
+  <tr class="tot"><td colspan="5">Total estimado sin IVA</td><td class="n">${money(sum(L.map(x => x.costo)))}</td><td></td></tr></tbody></table>`; };
 views.documento = () => {
   const o = O(), d = S.ui.doc || {type:'presupuesto'};
   const html = (docs[d.type] || docs.presupuesto)(o, d.id);
