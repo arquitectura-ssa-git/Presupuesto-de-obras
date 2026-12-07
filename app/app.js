@@ -24,9 +24,10 @@ const MESES = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov'
 const addMonths = (s, n) => { const d = pDate(s); const day = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + n); d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); return iso(d); };
 /* Período del plan: semanas o meses */
 const isMes = o => o.periodo === 'mes';
-const pIni = (o, w) => isMes(o) ? addMonths(o.inicio, w) : addDays(o.inicio, w * 7);
+const isQui = o => o.periodo === 'quincena';
+const pIni = (o, w) => isMes(o) ? addMonths(o.inicio, w) : addDays(o.inicio, w * (isQui(o) ? 14 : 7));
 const pIdx = (o, fecha) => { let w = 0; while (w < 400 && pIni(o, w + 1) <= fecha) w++; const a = pDate(pIni(o, w)), b = pDate(pIni(o, w + 1)); return w + Math.max(0, (pDate(fecha) - a) / (b - a)); };
-const pL = o => isMes(o) ? {c:'M', uno:'Mes', pl:'meses', adj:'mensual', por:'por mes'} : {c:'S', uno:'Semana', pl:'semanas', adj:'semanal', por:'por semana'};
+const pL = o => isMes(o) ? {c:'M', uno:'Mes', pl:'meses', adj:'mensual', por:'por mes'} : isQui(o) ? {c:'Q', uno:'Quincena', pl:'quincenas', adj:'quincenal', por:'por quincena'} : {c:'S', uno:'Semana', pl:'semanas', adj:'semanal', por:'por semana'};
 function cambiarPeriodo(o, nuevo) {
   if ((o.periodo || 'semana') === nuevo) return;
   const viejo = {...o}, fin = pDate(pIni(viejo, viejo.semanas));
@@ -353,17 +354,17 @@ views.plan = () => {
   const wk = Array.from({length:W}, (_, w) => w);
   return head('Plan de trabajo y curva de inversión', `Cargá el porcentaje de cada ítem ${pL(o).por}. La inversión ${pL(o).adj} sale de multiplicarlo por el parcial del presupuesto.`,
     `<button data-doc="plan">Imprimir plan y curva</button>`) +
-  `<div class="grid-f" style="max-width:520px"><label class="f">Inicio de obra<input type="date" data-set="${P_('inicio')}" data-t="text" value="${esc(o.inicio)}"></label><label class="f">Planificar por<select data-act="periodo" aria-label="Período del plan"><option value="semana">Semanas</option><option value="mes" ${isMes(o) ? 'selected' : ''}>Meses</option></select></label><label class="f">Cantidad de ${pL(o).pl}${numIn(P_('semanas'), W)}</label></div>
+  `<div class="grid-f" style="max-width:520px"><label class="f">Inicio de obra<input type="date" data-set="${P_('inicio')}" data-t="text" value="${esc(o.inicio)}"></label><label class="f">Planificar por<select data-act="periodo" aria-label="Período del plan"><option value="semana">Semanas</option><option value="quincena" ${isQui(o) ? 'selected' : ''}>Quincenas (14 días)</option><option value="mes" ${isMes(o) ? 'selected' : ''}>Meses</option></select></label><label class="f">Cantidad de ${pL(o).pl}${numIn(P_('semanas'), W)}</label></div>
   <div class="chart" data-chart="curva"></div>
   <div class="legend"><span><i style="background:var(--plan)"></i>Inversión ${pL(o).adj} planificada</span><span><i style="background:var(--plan);height:2px"></i>Acumulado plan</span>${PL.puntos.length ? '<span><i style="background:var(--brick)"></i>Acumulado certificado</span>' : ''}</div>
   <h2>Diagrama de barras</h2>
-  <div class="scroll gantt" style="max-height:70vh"><table><thead><tr><th>N°</th><th>Ítem</th><th class="n">Parcial</th><th class="n">Suma</th>${wk.map(w => `<th class="n" title="${fDate(pIni(o, w))}">${isMes(o) ? MESES[pDate(pIni(o, w)).getMonth()] + ' ' + String(pDate(pIni(o, w)).getFullYear()).slice(2) : 'S' + (w + 1)}</th>`).join('')}</tr></thead><tbody>
+  <div class="scroll gantt" style="max-height:70vh"><table><thead><tr><th>N°</th><th>Ítem</th><th class="n">Parcial</th><th class="n">Suma</th>${wk.map(w => `<th class="n" title="${fDate(pIni(o, w))}">${isMes(o) ? MESES[pDate(pIni(o, w)).getMonth()] + ' ' + String(pDate(pIni(o, w)).getFullYear()).slice(2) : pL(o).c + (w + 1)}</th>`).join('')}</tr></thead><tbody>
   ${P.porRubro.map(g => `<tr class="rub"><td>${esc(g.r.cod)}</td><td colspan="${3 + W}">${esc(g.r.nombre)}</td></tr>` + g.rows.map(r => { const i = o.items.indexOf(r.it), s = sum(r.it.plan || []);
     return `<tr><td>${esc(r.it.cod)}</td><td style="min-width:200px">${esc(r.it.desc)}</td><td class="n">${money(r.parc)}</td><td class="n ${Math.abs(s - 1) > 0.005 && r.it.q ? 'over' : ''}">${pct(s, 0)}</td>
     ${wk.map(w => { const v = (r.it.plan || [])[w] || 0; return `<td class="w ${v ? 'on' : ''}"><input data-set="${P_('items', i, 'plan', w)}" data-t="pct" inputmode="decimal" value="${v ? inNum(Math.round(v * 1e4) / 100) : ''}" aria-label="${pL(o).uno} ${w + 1}"></td>`; }).join('')}</tr>`; }).join('')).join('')}
   <tr class="tot"><td></td><td>Inversión ${pL(o).adj}</td><td class="n">${money(PL.total)}</td><td></td>${PL.sem.map(v => `<td class="n small">${v ? qty(v / 1e6) + 'M' : ''}</td>`).join('')}</tr>
   <tr><td></td><td>Acumulado</td><td></td><td></td>${PL.acum.map(v => `<td class="n small">${pct(PL.total ? v / PL.total : 0, 0)}</td>`).join('')}</tr>
-  </tbody></table></div><p class="small mute">Valores en % ${pL(o).por}. Montos en millones de pesos. Al cambiar entre semanas y meses, los porcentajes se redistribuyen según los días de cada período.</p>`;
+  </tbody></table></div><p class="small mute">Valores en % ${pL(o).por}. Montos en millones de pesos. Al cambiar entre semanas, quincenas y meses, los porcentajes se redistribuyen según los días de cada período.</p>`;
 };
 
 views.compras = () => {
@@ -548,7 +549,7 @@ function drawCurva(el) {
     [0, .25, .5, .75, 1].forEach(f => { const yy = y(f * maxA); s += `<line x1="${m.l}" x2="${Wd - m.r}" y1="${yy}" y2="${yy}" stroke="var(--rule)"/><text x="${m.l - 6}" y="${yy + 4}" text-anchor="end">${(f * maxA / 1e6).toLocaleString('es-AR', {maximumFractionDigits:f * maxA / 1e6 < 10 ? 1 : 0})}M</text><text x="${Wd - m.r + 6}" y="${yy + 4}">${Math.round(f * maxA / T * 100)}%</text>`; });
     PL.sem.forEach((v, w) => { const h = bh * v / maxS; s += `<rect x="${x(w) + 1.5}" y="${m.t + ih - h}" width="${bw}" height="${h}" fill="var(--plan)" opacity=".35"/>`; });
     const step = isMes(o) ? (Wd < 520 ? Math.ceil(W / 6) : 1) : (Wd < 520 ? Math.ceil(W / 6) : Math.ceil(W / 14));
-    for (let w = 0; w < W; w += step) s += `<text x="${x(w + .5)}" y="${H - 8}" text-anchor="middle">${isMes(o) ? MESES[pDate(pIni(o, w)).getMonth()] : 'S' + (w + 1)}</text>`;
+    for (let w = 0; w < W; w += step) s += `<text x="${x(w + .5)}" y="${H - 8}" text-anchor="middle">${isMes(o) ? MESES[pDate(pIni(o, w)).getMonth()] : pL(o).c + (w + 1)}</text>`;
     const pts = [[x(0), y(0)], ...PL.acum.map((v, w) => [x(w + 1), y(v)])];
     s += `<polyline points="${pts.map(p => p.join(',')).join(' ')}" fill="none" stroke="var(--plan)" stroke-width="2.5"/>`;
     if (PL.puntos.length) {
@@ -592,7 +593,7 @@ function setPath(path, raw, t) {
   else if (t === 'list') v = raw.split(',').map(x => x.trim()).filter(Boolean);
   if (t === 'lines') { O().obs = raw.split('\n').map(x => x.trim()).filter(Boolean); return; }
   o[k] = v;
-  if (path.endsWith('.semanas')) { const o2 = O(); o2.semanas = Math.max(1, Math.min(isMes(o2) ? 60 : 260, Math.round(v))); o2.items.forEach(i => { i.plan = (i.plan || []).slice(0, o2.semanas); while (i.plan.length < o2.semanas) i.plan.push(0); }); }
+  if (path.endsWith('.semanas')) { const o2 = O(); o2.semanas = Math.max(1, Math.min(isMes(o2) ? 60 : isQui(o2) ? 130 : 260, Math.round(v))); o2.items.forEach(i => { i.plan = (i.plan || []).slice(0, o2.semanas); while (i.plan.length < o2.semanas) i.plan.push(0); }); }
 }
 const main = $('#main');
 main.addEventListener('change', e => {
@@ -609,7 +610,7 @@ main.addEventListener('change', e => {
   if (a === 'addMat' || a === 'addMo') { if (!el.value) return; snapshot(); S.apus[+el.dataset.k][a === 'addMat' ? 'mat' : 'mo'].push({cod:el.value, cc:1}); return commit(); }
   if (a === 'pliegoRubro') { const cf = S.ui.pliego; cf.rubros = el.checked ? [...cf.rubros, el.value] : cf.rubros.filter(x => x !== el.value); return commit(); }
   if (a === 'contratoRubro') { snapshot(); const c = o.contratos.find(x => x.id === S.ui.contrato) || o.contratos[0]; c.rubros = el.checked ? [...c.rubros, el.value] : c.rubros.filter(x => x !== el.value); return commit(); }
-  if (a === 'periodo') { snapshot(); cambiarPeriodo(o, el.value); toast(el.value === 'mes' ? 'Plan pasado a meses.' : 'Plan pasado a semanas.'); return commit(); }
+  if (a === 'periodo') { snapshot(); cambiarPeriodo(o, el.value); toast(`Plan pasado a ${pL(o).pl}.`); return commit(); }
   if (el.id === 'selContrato') { S.ui.contrato = el.value; S.ui.cert = null; return commit(); }
   if (el.id === 'plCierre') { S.ui.pliego.cierre = el.value; return commit(); }
   if (el.id === 'plPlazo') { S.ui.pliego.plazo = parseNum(el.value); return commit(); }
