@@ -150,11 +150,14 @@ function precioItem(it, A, II) {
   return {pumat:it.pumat || 0, pumo:it.pumo || 0, pu:(it.pumat || 0) + (it.pumo || 0), desdeApu:false};
 }
 function presu(o = O(), libre = false) {
-  const A = apuIdx(), II = insIdx(), B = !libre && o.bloqueo?.precios;
+  const A = apuIdx(), II = insIdx(), B = libre ? null : {...(o.bloqueo?.precios || {}), ...Object.assign({}, ...(o.adicionales || []).filter(a => a.aprobado).map(a => a.precios || {}))};
   const rows = o.items.map(it => { const p = B?.[it.cod] ? {...B[it.cod], pu:B[it.cod].pumat + B[it.cod].pumo, desdeApu:it.apu != null} : precioItem(it, A, II); return {it, ...p, parc:p.pu * (it.q || 0), parcMat:p.pumat * (it.q || 0), parcMo:p.pumo * (it.q || 0)}; });
   const total = sum(rows.map(r => r.parc));
   const porRubro = o.rubros.map(r => { const rr = rows.filter(x => x.it.rubro === r.cod); return {r, rows:rr, total:sum(rr.map(x => x.parc))}; }).filter(x => x.rows.length);
-  return {rows, total, porRubro, mat:sum(rows.map(r => r.parcMat)), mo:sum(rows.map(r => r.parcMo)), iva:total * S.params.iva};
+  const bRows = rows.filter(r => !r.it.adic), bTotal = sum(bRows.map(r => r.parc));
+  const base = {rows:bRows, total:bTotal, porRubro:o.rubros.map(r => { const rr = bRows.filter(x => x.it.rubro === r.cod); return {r, rows:rr, total:sum(rr.map(x => x.parc))}; }).filter(x => x.rows.length)};
+  const adic = (o.adicionales || []).map(a => { const rr = rows.filter(x => x.it.adic === a.n); return {a, rows:rr, total:sum(rr.map(x => x.parc))}; });
+  return {rows, total, porRubro, base, adic, totalAdic:total - bTotal, mat:sum(rows.map(r => r.parcMat)), mo:sum(rows.map(r => r.parcMo)), iva:total * S.params.iva};
 }
 function plan(o = O()) {
   const P = presu(o), W = o.semanas;
@@ -342,28 +345,53 @@ views.apu = () => {
 
 views.presupuesto = () => {
   const o = O(), P = presu(o), oi = OI(), hasG = Object.keys(o.gastos).length > 0, L = !!o.bloqueo, dis = L ? 'disabled' : '';
-  const libre = L ? presu(o, true).total : 0;
+  const libre = L ? presu(o, true).base.total : 0, PB = P.base;
   const apuOpts = sel => `<option value="">Precio manual</option>${S.apus.map(a => `<option value="${esc(a.id)}" ${String(a.id) === String(sel) ? 'selected' : ''}>APU ${esc(a.id)} · ${esc(a.desc.slice(0, 40))}</option>`).join('')}`;
   return head('Cómputo y presupuesto', `${o.items.length} ítems en ${P.porRubro.length} rubros. Los precios vienen del análisis vinculado o se cargan a mano (materiales y mano de obra por separado).`,
     `<button data-doc="presupuesto">Imprimir presupuesto</button><button class="ghost" data-act="csv" type="button">Copiar CSV</button>${L ? '' : '<button class="ghost" data-act="addItem" type="button">Agregar ítem</button>'}<button class="${L ? 'brick' : 'ghost'}" data-act="bloqueo" type="button" aria-pressed="${L}">${L ? '🔒 Desbloquear presupuesto' : 'Bloquear presupuesto'}</button>`) +
-  (L ? `<div class="panel soft" style="margin-bottom:12px"><b>Presupuesto bloqueado el ${fDate(o.bloqueo.fecha)} por ${money(o.bloqueo.total)} sin IVA.</b> Los cambios de precios en insumos, jornales o análisis no lo modifican, y no se pueden editar cantidades ni precios. Contratos, certificados y curva usan estos precios.${Math.abs(libre - P.total) > 1 ? ` <span class="small">Con los precios actuales daría ${money(libre)} (${libre > P.total ? '+' : ''}${pct(libre / P.total - 1, 1)}).</span>` : ''}</div>` : '') +
+  (L ? `<div class="panel soft" style="margin-bottom:12px"><b>Presupuesto bloqueado el ${fDate(o.bloqueo.fecha)} por ${money(o.bloqueo.total)} sin IVA.</b> Los cambios de precios en insumos, jornales o análisis no lo modifican, y no se pueden editar cantidades ni precios. Contratos, certificados y curva usan estos precios.${Math.abs(libre - PB.total) > 1 ? ` <span class="small">Con los precios actuales el base daría ${money(libre)} (${libre > PB.total ? '+' : ''}${pct(libre / PB.total - 1, 1)}).</span>` : ''}</div>` : '') +
   `<div class="grid-f"><label class="f">Obra<input class="txt" data-set="${P_('nombre')}" value="${esc(o.nombre)}"></label><label class="f">Comitente<input class="txt" data-set="${P_('comitente')}" value="${esc(o.comitente)}"></label>
    <label class="f">Ubicación<input class="txt" data-set="${P_('ubicacion')}" value="${esc(o.ubicacion)}"></label><label class="f">Superficie (m²)${numIn(P_('sup'), o.sup)}</label></div>
   <div class="scroll" style="max-height:70vh"><table><thead><tr><th>N°</th><th>Ítem</th><th>U.</th><th class="n">Cómputo</th><th>Análisis</th><th class="n">P.U. material</th><th class="n">P.U. mano de obra</th><th class="n">Parcial</th><th class="n">Incid.</th>${hasG ? '<th class="n">Gasto real</th><th class="n">Desvío</th>' : ''}</tr></thead><tbody>
-  ${P.porRubro.map(g => `<tr class="rub"><td>${esc(g.r.cod)}</td><td colspan="6">${esc(g.r.nombre)}</td><td class="n">${money(g.total)}</td><td class="n">${pct(P.total ? g.total / P.total : 0)}</td>${hasG ? '<td></td><td></td>' : ''}</tr>` +
+  ${PB.porRubro.map(g => `<tr class="rub"><td>${esc(g.r.cod)}</td><td colspan="6">${esc(g.r.nombre)}</td><td class="n">${money(g.total)}</td><td class="n">${pct(PB.total ? g.total / PB.total : 0)}</td>${hasG ? '<td></td><td></td>' : ''}</tr>` +
     g.rows.map(r => { const i = o.items.indexOf(r.it), gs = o.gastos[r.it.cod], gr = gs ? (gs.mat || 0) + (gs.mo || 0) : 0;
       return `<tr><td>${esc(r.it.cod)}</td><td><input class="txt" data-set="${P_('items', i, 'desc')}" value="${esc(r.it.desc)}" ${dis}>${r.it.nota ? `<span class="tag warn" title="${esc(r.it.nota)}">ampliado</span>` : ''}</td><td>${esc(r.it.u)}</td>
       <td class="n">${numIn(P_('items', i, 'q'), r.it.q, 'num', dis)}</td><td><select data-set="${P_('items', i, 'apu')}" data-t="apu" style="max-width:150px" ${dis}>${apuOpts(r.it.apu)}</select></td>
       <td class="n">${r.desdeApu || L ? money2(r.pumat) : numIn(P_('items', i, 'pumat'), r.it.pumat)}</td><td class="n">${r.desdeApu || L ? money2(r.pumo) : numIn(P_('items', i, 'pumo'), r.it.pumo)}</td>
-      <td class="n">${money(r.parc)}</td><td class="n">${pct(P.total ? r.parc / P.total : 0, 2)}</td>
+      <td class="n">${money(r.parc)}</td><td class="n">${pct(PB.total ? r.parc / PB.total : 0, 2)}</td>
       ${hasG ? `<td class="n">${gs ? money(gr) : ''}</td><td class="n ${gr > r.parc ? 'over' : ''}">${gs && gr ? pct(gr / r.parc - 1, 0) : ''}</td>` : ''}</tr>`; }).join('')).join('')}
-  <tr class="tot"><td></td><td colspan="6">Total sin IVA</td><td class="n">${money(P.total)}</td><td class="n">100 %</td>${hasG ? `<td class="n">${money(sum(Object.values(o.gastos).map(g => (g.mat || 0) + (g.mo || 0))))}</td><td></td>` : ''}</tr>
-  <tr><td></td><td colspan="6">IVA ${pct(S.params.iva, 0)}</td><td class="n">${money(P.iva)}</td><td></td>${hasG ? '<td></td><td></td>' : ''}</tr>
-  <tr class="tot"><td></td><td colspan="6">Total con IVA</td><td class="n">${money(P.total + P.iva)}</td><td></td>${hasG ? '<td></td><td></td>' : ''}</tr>
+  <tr class="tot"><td></td><td colspan="6">${o.adicionales?.length ? 'Presupuesto base sin IVA' : 'Total sin IVA'}</td><td class="n">${money(PB.total)}</td><td class="n">100 %</td>${hasG ? `<td class="n">${money(sum(Object.values(o.gastos).map(g => (g.mat || 0) + (g.mo || 0))))}</td><td></td>` : ''}</tr>
+  <tr><td></td><td colspan="6">IVA ${pct(S.params.iva, 0)}</td><td class="n">${money(PB.total * S.params.iva)}</td><td></td>${hasG ? '<td></td><td></td>' : ''}</tr>
+  <tr class="tot"><td></td><td colspan="6">Total con IVA</td><td class="n">${money(PB.total * (1 + S.params.iva))}</td><td></td>${hasG ? '<td></td><td></td>' : ''}</tr>
   </tbody></table></div>
   ${hasG ? '<p class="small mute">Gasto real: compras y mano de obra registradas en la hoja "presupuesto vs gastos".</p>' : ''}
+  ${adicionalesHtml(o, P, apuOpts)}
   <h3 style="margin-top:18px">Observaciones del presupuesto</h3><textarea data-set="${P_('obsText')}" data-t="lines">${esc((o.obs || []).join('\n'))}</textarea>`;
 };
+
+function addAdicItem(o, n) {
+  const r = o.rubros[o.rubros.length - 1] || (o.rubros.push({cod:'1', nombre:'General'}), o.rubros[0]), k = o.items.filter(i => i.adic === n).length + 1;
+  o.items.push({cod:`A${n}.${k}`, rubro:r.cod, adic:n, desc:'Nuevo ítem adicional', u:'gl', q:1, apu:null, pumat:0, pumo:0, plan:Array(o.semanas).fill(0)});
+}
+function adicionalesHtml(o, P, apuOpts) {
+  const L = !!o.bloqueo;
+  if (!L && !o.adicionales?.length) return '';
+  const rubOpts = sel => o.rubros.map(r => `<option value="${esc(r.cod)}" ${r.cod === sel ? 'selected' : ''}>${esc(r.cod)}. ${esc(r.nombre)}</option>`).join('');
+  return `<div class="head" style="margin:22px 0 8px"><div><h2 style="margin:0">Adicionales</h2><p class="sub">Trabajos que se agregan después de bloquear el presupuesto. Van aparte, con su número, y no modifican el presupuesto base. Cada ítem se asigna a un rubro para que entre en contratos, plan y certificados. Al aprobarlo se congelan sus precios.</p></div>
+  <div class="tools"><button class="brick" data-act="newAdic" type="button">Nuevo adicional</button></div></div>
+  ${P.adic.map(({a, rows, total}) => { const ai = o.adicionales.indexOf(a), dis = a.aprobado ? 'disabled' : '';
+    return `<section class="panel" style="margin-bottom:12px"><div class="head" style="margin:0 0 8px"><div style="flex:1"><label class="f">Adicional N° ${String(a.n).padStart(2, '0')} · título<input class="txt" data-set="${P_('adicionales', ai, 'titulo')}" value="${esc(a.titulo || '')}" ${dis}></label>
+    <span class="small mute">Pedido el ${fDate(a.fecha)}${a.aprobado ? ` · <span class="tag ok">aprobado el ${fDate(a.aprobado)}</span>` : ' · <span class="tag warn">a aprobar</span>'}</span></div>
+    <div class="tools">${a.aprobado ? '' : `<button class="ghost" data-act="addAdicItem" data-n="${a.n}" type="button">Agregar ítem</button>`}<button class="ghost" data-doc="adicional" data-id="${a.n}">Imprimir adicional</button><button class="${a.aprobado ? 'ghost' : ''}" data-act="aprobarAdic" data-n="${a.n}" type="button">${a.aprobado ? 'Reabrir' : 'Aprobar adicional'}</button></div></div>
+    ${rows.length ? `<div class="scroll"><table><thead><tr><th>N°</th><th>Ítem</th><th>Rubro</th><th>U.</th><th class="n">Cómputo</th><th>Análisis</th><th class="n">P.U. material</th><th class="n">P.U. mano de obra</th><th class="n">Parcial</th></tr></thead><tbody>
+    ${rows.map(r => { const i = o.items.indexOf(r.it); return `<tr><td>${esc(r.it.cod)}</td><td><input class="txt" data-set="${P_('items', i, 'desc')}" value="${esc(r.it.desc)}" ${dis}></td><td><select data-set="${P_('items', i, 'rubro')}" data-t="text" style="max-width:150px" ${dis}>${rubOpts(r.it.rubro)}</select></td><td><input class="txt" style="width:4em" data-set="${P_('items', i, 'u')}" value="${esc(r.it.u)}" ${dis}></td>
+      <td class="n">${numIn(P_('items', i, 'q'), r.it.q, 'num', dis)}</td><td><select data-set="${P_('items', i, 'apu')}" data-t="apu" style="max-width:150px" ${dis}>${apuOpts(r.it.apu)}</select></td>
+      <td class="n">${r.desdeApu || a.aprobado ? money2(r.pumat) : numIn(P_('items', i, 'pumat'), r.it.pumat)}</td><td class="n">${r.desdeApu || a.aprobado ? money2(r.pumo) : numIn(P_('items', i, 'pumo'), r.it.pumo)}</td><td class="n">${money(r.parc)}</td></tr>`; }).join('')}
+    <tr class="tot"><td></td><td colspan="7">Total adicional N° ${String(a.n).padStart(2, '0')} sin IVA</td><td class="n">${money(total)}</td></tr></tbody></table></div>` : '<p class="mute">Sin ítems todavía.</p>'}</section>`; }).join('')}
+  ${P.adic.length ? `<div class="scroll" style="max-width:640px;margin-left:auto"><table><tbody><tr><td>Presupuesto base${L ? ' (bloqueado)' : ''}</td><td class="n">${money(P.base.total)}</td></tr>
+  ${P.adic.map(x => `<tr><td>Adicional N° ${String(x.a.n).padStart(2, '0')} ${esc(x.a.titulo || '')}${x.a.aprobado ? '' : ' <span class="tag warn">a aprobar</span>'}</td><td class="n">${money(x.total)}</td></tr>`).join('')}
+  <tr class="tot"><td>Presupuesto vigente sin IVA</td><td class="n">${money(P.total)}</td></tr><tr><td>Adicionales sobre el base</td><td class="n">${pct(P.base.total ? P.totalAdic / P.base.total : 0, 1)}</td></tr></tbody></table></div>` : ''}`;
+}
 
 views.plan = () => {
   const o = O(), PL = plan(o), W = o.semanas, P = PL.P;
@@ -585,13 +613,21 @@ function pie(x, ci) {
 
 /* ---------- Documentos imprimibles ---------- */
 const docs = {general: docGeneral};
-docs.presupuesto = o => { const P = presu(o);
+docs.presupuesto = o => { const PP = presu(o), P = {...PP.base, iva:PP.base.total * S.params.iva};
   return rotulo(o, 'Presupuesto de obra', `Fecha base de precios: ${fDate(o.fechaPresu)}`) + `<h1>Presupuesto</h1>
   <table><thead><tr><th>N°</th><th>Designación</th><th>U.</th><th class="n">Cantidad</th><th class="n">Precio unitario</th><th class="n">Parcial</th><th class="n">Incid.</th></tr></thead><tbody>
   ${P.porRubro.map(g => `<tr class="rub"><td>${esc(g.r.cod)}</td><td colspan="4">${esc(g.r.nombre)}</td><td class="n">${money(g.total)}</td><td class="n">${pct(P.total ? g.total / P.total : 0)}</td></tr>` + g.rows.map(r => `<tr><td>${esc(r.it.cod)}</td><td>${esc(r.it.desc)}</td><td>${esc(r.it.u)}</td><td class="n">${qty(r.it.q)}</td><td class="n">${money2(r.pu)}</td><td class="n">${money(r.parc)}</td><td class="n">${pct(P.total ? r.parc / P.total : 0, 2)}</td></tr>`).join('')).join('')}
   <tr class="tot"><td></td><td colspan="4">Total sin IVA</td><td class="n">${money(P.total)}</td><td></td></tr><tr><td></td><td colspan="4">IVA ${pct(S.params.iva, 0)}</td><td class="n">${money(P.iva)}</td><td></td></tr><tr class="tot"><td></td><td colspan="4">Total con IVA</td><td class="n">${money(P.total + P.iva)}</td><td></td></tr></tbody></table>
   <h2>Resumen por rubro</h2><table><tbody>${P.porRubro.map(g => `<tr><td>${esc(g.r.nombre)}</td><td style="width:45%"><div class="bar plan" style="width:${P.total ? g.total / P.total * 100 : 0}%"></div></td><td class="n">${money(g.total)}</td></tr>`).join('')}</tbody></table>
   ${o.obs?.length ? `<h2>Observaciones</h2><ul>${o.obs.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}<div class="firmas"><div>Dirección técnica</div><div>Conformidad del comitente</div></div>`; };
+docs.adicional = (o, n) => { const P = presu(o), x = P.adic.find(y => y.a.n === +n), a = x.a, N = String(a.n).padStart(2, '0');
+  return rotulo(o, `Adicional N° ${N}`, `${a.aprobado ? `Aprobado el ${fDate(a.aprobado)}` : `Fecha ${fDate(a.fecha)}`}`) + `<h1>Adicional N° ${N}${a.titulo ? ` · ${esc(a.titulo)}` : ''}</h1>
+  <p>Trabajos adicionales no incluidos en el presupuesto base${o.bloqueo ? ` del ${fDate(o.bloqueo.fecha)}` : ''}. Se ejecutarán una vez aprobados por el comitente.</p>
+  <table><thead><tr><th>N°</th><th>Designación</th><th>U.</th><th class="n">Cantidad</th><th class="n">Precio unitario</th><th class="n">Parcial</th></tr></thead><tbody>
+  ${x.rows.map(r => `<tr><td>${esc(r.it.cod)}</td><td>${esc(r.it.desc)}</td><td>${esc(r.it.u)}</td><td class="n">${qty(r.it.q)}</td><td class="n">${money2(r.pu)}</td><td class="n">${money(r.parc)}</td></tr>`).join('')}
+  <tr class="tot"><td></td><td colspan="4">Total adicional sin IVA</td><td class="n">${money(x.total)}</td></tr><tr><td></td><td colspan="4">IVA ${pct(S.params.iva, 0)}</td><td class="n">${money(x.total * S.params.iva)}</td></tr><tr class="tot"><td></td><td colspan="4">Total con IVA</td><td class="n">${money(x.total * (1 + S.params.iva))}</td></tr></tbody></table>
+  <table style="margin-top:14px;max-width:420px;margin-left:auto"><tbody><tr><td>Presupuesto base</td><td class="n">${money(P.base.total)}</td></tr>${P.adic.filter(y => y.a.aprobado && y.a.n < a.n).map(y => `<tr><td>Adicional N° ${String(y.a.n).padStart(2, '0')} aprobado</td><td class="n">${money(y.total)}</td></tr>`).join('')}<tr><td>Este adicional</td><td class="n">${money(x.total)}</td></tr></tbody></table>
+  <div class="firmas"><div>Dirección técnica</div><div>Aprobación del comitente</div></div>`; };
 docs.plan = o => { const PL = plan(o), W = o.semanas, P = PL.P;
   return rotulo(o, 'Plan de trabajo y curva de inversión', `Inicio ${fDate(o.inicio)} · ${W} ${pL(o).pl}`) + `<h1>Plan de trabajo y curva de inversión</h1><div class="chart" data-chart="curva"></div>
   <div class="legend"><span><i style="background:var(--plan)"></i>Inversión ${pL(o).adj}</span><span><i style="background:var(--plan);height:2px"></i>Acumulado plan</span>${PL.puntos.length ? '<span><i style="background:var(--brick)"></i>Certificado</span>' : ''}</div>
@@ -800,9 +836,15 @@ main.addEventListener('click', e => {
   else if (a === 'addJornal') { snapshot(); const n = S.jornales.filter(j => j.cod.startsWith('MOC')).length + 1; S.jornales.push({...MOC, cod:'MOC' + n, desc:'Contratista ' + n + ' (presupuesto global)'}); commit(); }
   else if (a === 'addInsumo') { snapshot(); S.insumos.unshift({cod:'N' + Date.now().toString(36).toUpperCase(), tipo:'Otros', desc:'Nuevo insumo', pres:1, u:'u', pu:0}); S.ui.qIns = ''; commit(); }
   else if (a === 'addIndice') { snapshot(); const l = S.indices[S.indices.length - 1]; const [y, m] = l.mes.split('-').map(Number); const d = new Date(y, m, 1); S.indices.push({mes:`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`, valor:l.valor}); commit(); }
+  else if (a === 'newAdic') { snapshot(); o.adicionales ||= []; const n = (o.adicionales.at(-1)?.n || 0) + 1; o.adicionales.push({n, fecha:today(), titulo:'', aprobado:null}); addAdicItem(o, n); commit(); toast(`Adicional N° ${String(n).padStart(2, '0')} creado.`); }
+  else if (a === 'addAdicItem') { snapshot(); addAdicItem(o, +b.dataset.n); commit(); }
+  else if (a === 'aprobarAdic') { snapshot(); const ad = o.adicionales.find(x => x.n === +b.dataset.n);
+    if (ad.aprobado) { ad.aprobado = null; ad.precios = null; toast('Adicional reabierto: sus precios vuelven a seguir los vigentes.'); }
+    else { ad.precios = Object.fromEntries(presu(o).rows.filter(r => r.it.adic === ad.n).map(r => [r.it.cod, {pumat:r.pumat, pumo:r.pumo}])); ad.aprobado = today(); toast(`Adicional N° ${String(ad.n).padStart(2, '0')} aprobado.`); }
+    commit(); }
   else if (a === 'bloqueo') { snapshot();
     if (o.bloqueo) { o.bloqueo = null; toast('Presupuesto desbloqueado: vuelve a seguir los precios de insumos y análisis.'); }
-    else { const P = presu(o); o.bloqueo = {fecha:today(), total:P.total, precios:Object.fromEntries(P.rows.map(r => [r.it.cod, {pumat:r.pumat, pumo:r.pumo}]))}; toast(`Presupuesto bloqueado en ${money(P.total)}.`); }
+    else { const P = presu(o); o.bloqueo = {fecha:today(), total:P.base.total, precios:Object.fromEntries(P.base.rows.map(r => [r.it.cod, {pumat:r.pumat, pumo:r.pumo}]))}; toast(`Presupuesto bloqueado en ${money(P.base.total)}.`); }
     commit(); }
   else if (a === 'addItem') { snapshot(); const r = o.rubros[o.rubros.length - 1] || (o.rubros.push({cod:'1', nombre:'General'}), o.rubros[0]); const n = o.items.filter(i => i.rubro === r.cod).length + 1; o.items.push({cod:`${r.cod}.${n}`, rubro:r.cod, desc:'Nuevo ítem', u:'m2', q:1, apu:null, pumat:0, pumo:0, plan:Array(o.semanas).fill(0)}); commit(); toast(`Ítem ${r.cod}.${n} agregado al rubro ${r.nombre}.`); }
   else if (a === 'csv') { const P = presu(o); const t = ['N°;Rubro;Ítem;Unidad;Cantidad;PU material;PU mano de obra;Parcial', ...P.rows.map(r => [r.it.cod, o.rubros.find(x => x.cod === r.it.rubro)?.nombre, r.it.desc, r.it.u, inNum(r.it.q), inNum(Math.round(r.pumat * 100) / 100), inNum(Math.round(r.pumo * 100) / 100), inNum(Math.round(r.parc))].join(';'))].join('\n');
