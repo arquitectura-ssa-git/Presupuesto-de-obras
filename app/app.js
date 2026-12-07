@@ -24,6 +24,11 @@ const MESES = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov'
 const addMonths = (s, n) => { const d = pDate(s); const day = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + n); d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); return iso(d); };
 /* Período del plan: semanas o meses */
 const isMes = o => o.periodo === 'mes';
+/* Plazos de contratos y órdenes: días corridos, quincenas (15 días) o meses calendario */
+const PLAZO_U = {dias:['día', 'días'], quincenas:['quincena', 'quincenas'], meses:['mes', 'meses']};
+const plazoFin = x => { const n = +x.plazoDias || 0, u = x.plazoU || 'dias'; return u === 'meses' ? addMonths(x.fecha, n) : addDays(x.fecha, u === 'quincenas' ? n * 15 : n); };
+const plazoTxt = x => { const n = +x.plazoDias || 0, u = PLAZO_U[x.plazoU || 'dias']; return `${qty(n)} ${n === 1 ? u[0] : u[1]}${(x.plazoU || 'dias') === 'dias' ? ' corridos' : ''}`; };
+const plazoIn = (path, x) => `<label class="f">Plazo<span style="display:flex;gap:6px">${numIn(path + '.plazoDias', x.plazoDias)}<select data-set="${path}.plazoU" data-t="text" aria-label="Unidad del plazo">${Object.entries(PLAZO_U).map(([k, v]) => `<option value="${k}" ${(x.plazoU || 'dias') === k ? 'selected' : ''}>${v[1][0].toUpperCase() + v[1].slice(1)}</option>`).join('')}</select></span><span class="small">vence ${fDate(plazoFin(x))}</span></label>`;
 const isQui = o => o.periodo === 'quincena';
 const pIni = (o, w) => isMes(o) ? addMonths(o.inicio, w) : addDays(o.inicio, w * (isQui(o) ? 14 : 7));
 const pIdx = (o, fecha) => { let w = 0; while (w < 400 && pIni(o, w + 1) <= fecha) w++; const a = pDate(pIni(o, w)), b = pDate(pIni(o, w + 1)); return w + Math.max(0, (pDate(fecha) - a) / (b - a)); };
@@ -410,7 +415,7 @@ views.contratos = () => {
     <div class="grid-f"><label class="f">Nombre<input class="txt" data-set="${C('nombre')}" value="${esc(sel.nombre)}"></label><label class="f">Contratista<input class="txt" data-set="${C('contratista')}" value="${esc(sel.contratista)}"></label>
     <label class="f">CUIT<input class="txt" data-set="${C('cuit')}" value="${esc(sel.cuit)}"></label>
     <label class="f">Tipo<select data-set="${C('tipo')}" data-t="text"><option value="MO" ${sel.tipo === 'MO' ? 'selected' : ''}>Mano de obra</option><option value="MATMO" ${sel.tipo !== 'MO' ? 'selected' : ''}>Materiales y mano de obra</option></select></label>
-    <label class="f">Fecha de firma<input type="date" data-set="${C('fecha')}" data-t="text" value="${esc(sel.fecha)}"></label><label class="f">Plazo (días)${numIn(C('plazoDias'), sel.plazoDias)}</label>
+    <label class="f">Fecha de firma<input type="date" data-set="${C('fecha')}" data-t="text" value="${esc(sel.fecha)}"></label>${plazoIn(C(), sel)}
     <label class="f">Fondo de reparo (%)${numIn(C('fondoReparo'), sel.fondoReparo, 'pct')}</label><label class="f">Anticipo financiero (%)${numIn(C('anticipo'), sel.anticipo, 'pct')}</label>
     <label class="f">Redeterminación<select data-set="${C('redet', 'activa')}" data-t="bool"><option value="0">Manual por certificado</option><option value="1" ${sel.redet?.activa ? 'selected' : ''}>Automática por índice</option></select></label>
     <label class="f">Mes base del índice<input type="month" data-set="${C('redet', 'base')}" data-t="text" value="${esc(sel.redet?.base || '')}"></label></div>
@@ -418,7 +423,7 @@ views.contratos = () => {
     <h3 style="margin-top:14px">Rubros del contrato</h3>${o.rubros.map(r => `<label style="display:inline-flex;gap:6px;align-items:center;margin:4px 14px 4px 0"><input type="checkbox" data-act="contratoRubro" value="${esc(r.cod)}" ${sel.rubros.includes(r.cod) ? 'checked' : ''}> ${esc(r.nombre)}</label>`).join('')}
     <div class="tools" style="margin-top:14px"><button data-doc="contrato" data-id="${esc(sel.id)}">Ver contrato</button><button class="ghost" data-act="newOrden" type="button">Nueva orden de trabajo</button><a class="btn ghost" href="#certificados" data-contrato-go="${esc(sel.id)}">Certificados</a></div></section>
     <section class="panel"><h3>Órdenes de trabajo</h3>
-    ${o.ordenes.filter(x => x.contrato === sel.id).map(x => { const k = o.ordenes.indexOf(x); return `<div style="border-top:1px solid var(--rule);padding:10px 0"><div class="grid-f" style="margin:0"><label class="f">OT N° ${String(x.n).padStart(2, '0')} · título<input class="txt" data-set="${P_('ordenes', k, 'titulo')}" value="${esc(x.titulo)}"></label><label class="f">Fecha<input type="date" data-set="${P_('ordenes', k, 'fecha')}" data-t="text" value="${esc(x.fecha)}"></label><label class="f">Plazo (días)${numIn(P_('ordenes', k, 'plazoDias'), x.plazoDias)}</label></div>
+    ${o.ordenes.filter(x => x.contrato === sel.id).map(x => { const k = o.ordenes.indexOf(x); return `<div style="border-top:1px solid var(--rule);padding:10px 0"><div class="grid-f" style="margin:0"><label class="f">OT N° ${String(x.n).padStart(2, '0')} · título<input class="txt" data-set="${P_('ordenes', k, 'titulo')}" value="${esc(x.titulo)}"></label><label class="f">Fecha<input type="date" data-set="${P_('ordenes', k, 'fecha')}" data-t="text" value="${esc(x.fecha)}"></label>${plazoIn(P_('ordenes', k), x)}</div>
       <label class="f">Ítems (códigos separados por coma)<input class="txt" data-set="${P_('ordenes', k, 'items')}" data-t="list" value="${esc(x.items.join(', '))}"></label>
       <label class="f">Indicaciones<textarea data-set="${P_('ordenes', k, 'obs')}" data-t="text" style="min-height:60px">${esc(x.obs || '')}</textarea></label>
       <button class="ghost" data-doc="orden" data-id="${k}" style="margin-top:6px">Ver orden de trabajo</button></div>`; }).join('') || '<p class="mute">Sin órdenes todavía.</p>'}</section></div>` : '');
@@ -497,7 +502,7 @@ docs.contrato = (o, id) => { const c = o.contratos.find(x => x.id === id); const
     ['Partes', `Entre ${esc(o.comitente)}, en adelante EL COMITENTE, y ${esc(c.contratista)}${c.cuit ? `, CUIT ${esc(c.cuit)}` : ''}, en adelante EL CONTRATISTA, se celebra el presente contrato de locación de obra, sujeto a las cláusulas siguientes.`],
     ['Objeto', `EL CONTRATISTA se obliga a ejecutar ${c.tipo === 'MO' ? 'la mano de obra' : 'la provisión de materiales y mano de obra'} de los rubros ${esc(rub)} de la obra ${esc(o.nombre)}, ubicada en ${esc(o.ubicacion)}, conforme a planos, pliego de especificaciones técnicas y el listado de ítems anexo, que forman parte de este contrato.`],
     ['Precio', `El precio total se fija en ${money(m)} (sin IVA), por el sistema de ${esc((c.modalidad || 'unidad de medida').toLowerCase())}: se pagarán las cantidades efectivamente ejecutadas y medidas a los precios unitarios del anexo.`],
-    ['Plazo', `El plazo de ejecución es de ${c.plazoDias} días corridos desde el ${fDate(c.fecha)}. Las órdenes de trabajo podrán fijar plazos parciales por frente de obra.`],
+    ['Plazo', `El plazo de ejecución es de ${plazoTxt(c)} desde el ${fDate(c.fecha)}, con vencimiento el ${fDate(plazoFin(c))}. Las órdenes de trabajo podrán fijar plazos parciales por frente de obra.`],
     ['Anticipo', c.anticipo ? `EL COMITENTE abonará un anticipo financiero del ${pct(c.anticipo, 0)} del monto del contrato (${money(c.anticipo * m)}), que se descontará en igual porcentaje de cada certificado hasta su cancelación total.` : 'No se prevé anticipo financiero.'],
     ['Medición y certificación', `Los trabajos se medirán en forma conjunta entre la dirección técnica y EL CONTRATISTA. ${esc(c.pago || '')} Cada certificado es acumulativo: indica lo ejecutado anteriormente, lo del período y el acumulado, y ningún ítem podrá superar el 100 % de su cantidad sin una orden de ampliación firmada.`],
     ['Fondo de reparo', `De cada certificado se retendrá el ${pct(c.fondoReparo, 0)} en concepto de fondo de reparo, que se devolverá a la recepción definitiva, sin intereses, deducidos los gastos de reparaciones que correspondan. Podrá sustituirse por póliza de caución.`],
@@ -513,7 +518,7 @@ docs.contrato = (o, id) => { const c = o.contratos.find(x => x.id === id); const
   <p class="clausula">En prueba de conformidad se firman dos ejemplares de un mismo tenor en San Miguel de Tucumán, a los ____ días del mes de __________ de ______.</p><div class="firmas"><div>EL COMITENTE</div><div>EL CONTRATISTA</div></div>`; };
 docs.orden = (o, k) => { const x = o.ordenes[+k], c = o.contratos.find(y => y.id === x.contrato); const its = o.items.filter(i => x.items.includes(i.cod));
   return rotulo(o, `Orden de trabajo N° ${String(x.n).padStart(2, '0')}`, `${esc(c?.nombre || '')} · ${fDate(x.fecha)}`) + `<h1>Orden de trabajo N° ${String(x.n).padStart(2, '0')}</h1>
-  <p>Se ordena a <b>${esc(c?.contratista || '')}</b> ejecutar: <b>${esc(x.titulo)}</b>, con un plazo de ${x.plazoDias} días corridos a partir del ${fDate(x.fecha)} (hasta el ${fDate(addDays(x.fecha, x.plazoDias))}).</p>
+  <p>Se ordena a <b>${esc(c?.contratista || '')}</b> ejecutar: <b>${esc(x.titulo)}</b>, con un plazo de ${plazoTxt(x)} a partir del ${fDate(x.fecha)} (hasta el ${fDate(plazoFin(x))}).</p>
   <table><thead><tr><th>N°</th><th>Ítem</th><th>U.</th><th class="n">Cantidad contrato</th></tr></thead><tbody>${its.map(i => `<tr><td>${esc(i.cod)}</td><td>${esc(i.desc)}</td><td>${esc(i.u)}</td><td class="n">${qty(i.q)}</td></tr>`).join('')}</tbody></table>
   <h2>Indicaciones</h2><p>${esc(x.obs || '—')}</p><p class="small">Los trabajos se ejecutarán según pliego de especificaciones técnicas y planos vigentes. Cualquier trabajo adicional requiere orden escrita.</p><div class="firmas"><div>Dirección técnica</div><div>Recibí conforme – contratista</div></div>`; };
 docs.pliego = o => { const cfg = S.ui.pliego || {rubros:o.rubros.map(r => r.cod)}; const rs = o.rubros.filter(r => cfg.rubros.includes(r.cod));
@@ -592,6 +597,7 @@ function setPath(path, raw, t) {
   else if (t === 'apu') v = raw === '' ? null : raw; else if (t === 'bool') v = raw === '1';
   else if (t === 'list') v = raw.split(',').map(x => x.trim()).filter(Boolean);
   if (t === 'lines') { O().obs = raw.split('\n').map(x => x.trim()).filter(Boolean); return; }
+  if (k === 'plazoU' && o.plazoU !== v) { const d = {dias:1, quincenas:15, meses:30}; o.plazoDias = Math.max(1, Math.round((+o.plazoDias || 0) * d[o.plazoU || 'dias'] / d[v])); }
   o[k] = v;
   if (path.endsWith('.semanas')) { const o2 = O(); o2.semanas = Math.max(1, Math.min(isMes(o2) ? 60 : isQui(o2) ? 130 : 260, Math.round(v))); o2.items.forEach(i => { i.plan = (i.plan || []).slice(0, o2.semanas); while (i.plan.length < o2.semanas) i.plan.push(0); }); }
 }
