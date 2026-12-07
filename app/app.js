@@ -381,16 +381,21 @@ views.compras = () => {
     L.length ? (() => { const provs = [...new Set(L.map(x => o.compras[x.ins.cod]?.proveedor).filter(Boolean))];
       return `<button data-doc="compras">Listado interno</button><select id="selProv" aria-label="Proveedor del pedido"><option value="">Pedido: todos los pendientes</option>${provs.map(v => `<option ${S.ui.prov === v ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select><button class="brick" data-doc="pedido">Pedido para proveedor</button>`; })() : '') +
   (L.length ? `<div class="figs"><div class="fig-n"><div class="l">Materiales a comprar</div><div class="v">${money(total)}</div><div class="d">${L.length} insumos</div></div>
-    <div class="fig-n"><div class="l">Comprados o en depósito</div><div class="v">${L.filter(x => x.estado !== 'Pendiente').length}</div><div class="d">de ${L.length}</div></div>
+    <div class="fig-n"><div class="l">Comprados o en depósito</div><div class="v">${L.filter(x => ['Comprado', 'En depósito'].includes(x.estado)).length}</div><div class="d">de ${L.length}</div></div>
     <div class="fig-n"><div class="l">Primera entrega en obra</div><div class="v">${fDate(L[0].comprarAntes)}</div><div class="d">${S.params.anticipoCompraDias} días antes de su uso</div></div></div>` : '') +
   (sinApu ? `<p class="small mute">${sinApu} ítems no tienen análisis de precios vinculado y no generan materiales. Vinculalos en Cómputo y presupuesto.</p>` : '') +
-  (L.length ? `<div class="scroll"><table><thead><tr><th>Entregar en obra antes del</th><th>Insumo</th><th class="n">Cantidad</th><th>U.</th><th class="n">Envases</th><th class="n">Costo est.</th><th>Para ítems</th><th>Estado</th><th>Proveedor</th></tr></thead><tbody>
-  ${Object.entries(grupos).map(([w, xs]) => `<tr class="rub"><td colspan="9">${pL(o).uno} ${+w + 1} · uso desde ${fDate(pIni(o, w))} · ${money(sum(xs.map(x => x.costo)))}</td></tr>` + xs.map(x => `<tr><td>${fDate(x.comprarAntes)}</td><td>${esc(x.ins.desc)}</td><td class="n">${qty(x.q)}</td><td>${esc(x.ins.u)}</td><td class="n">${x.pres > 1 ? `${x.envases} × ${qty(x.pres)}` : ''}</td><td class="n">${money(x.costo)}</td><td class="small">${esc([...new Set(x.items)].join(', '))}</td>
-  <td><select data-set="${P_('compras', x.ins.cod, 'estado')}" data-t="text">${['Pendiente','Pedido','Comprado','En depósito'].map(e => `<option ${e === x.estado ? 'selected' : ''}>${e}</option>`).join('')}</select></td>
+  (L.length ? (() => { const sel = (S.ui.selC ||= []).filter(c => L.some(x => x.ins.cod === c)); S.ui.selC = sel;
+    return `<div class="panel soft" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px"><b>${sel.length ? `${sel.length} seleccionados` : 'Seleccioná materiales con las casillas, o un período entero desde su encabezado'}</b>
+    ${sel.length ? `<label class="f" style="display:flex;gap:6px;align-items:center">Estado<select id="bulkEstado">${ESTADOS_C.map(e => `<option>${e}</option>`).join('')}</select></label><button type="button" data-act="bulkEstado">Aplicar estado</button>
+    <input id="bulkProv" class="txt" style="width:180px" placeholder="Proveedor"><button type="button" class="ghost" data-act="bulkProv">Asignar proveedor</button><button type="button" class="ghost" data-act="bulkNone">Quitar selección</button>` : `<button type="button" class="ghost" data-act="bulkAll">Seleccionar todo</button>`}</div>`; })() : '') +
+  (L.length ? `<div class="scroll"><table><thead><tr><th><span class="small">Sel.</span></th><th>Entregar en obra antes del</th><th>Insumo</th><th class="n">Cantidad</th><th>U.</th><th class="n">Envases</th><th class="n">Costo est.</th><th>Para ítems</th><th>Estado</th><th>Proveedor</th></tr></thead><tbody>
+  ${Object.entries(grupos).map(([w, xs]) => `<tr class="rub"><td><input type="checkbox" data-act="selGrupo" data-w="${w}" aria-label="Seleccionar ${pL(o).uno.toLowerCase()} ${+w + 1}" ${xs.every(x => S.ui.selC.includes(x.ins.cod)) ? 'checked' : ''}></td><td colspan="9">${pL(o).uno} ${+w + 1} · uso desde ${fDate(pIni(o, w))} · ${money(sum(xs.map(x => x.costo)))}</td></tr>` + xs.map(x => `<tr class="${S.ui.selC.includes(x.ins.cod) ? 'sel' : ''}"><td><input type="checkbox" data-act="selC" value="${esc(x.ins.cod)}" aria-label="Seleccionar ${esc(x.ins.desc)}" ${S.ui.selC.includes(x.ins.cod) ? 'checked' : ''}></td><td>${fDate(x.comprarAntes)}</td><td>${esc(x.ins.desc)}</td><td class="n">${qty(x.q)}</td><td>${esc(x.ins.u)}</td><td class="n">${x.pres > 1 ? `${x.envases} × ${qty(x.pres)}` : ''}</td><td class="n">${money(x.costo)}</td><td class="small">${esc([...new Set(x.items)].join(', '))}</td>
+  <td><select data-set="${P_('compras', x.ins.cod, 'estado')}" data-t="text">${ESTADOS_C.map(e => `<option ${e === x.estado ? 'selected' : ''}>${e}</option>`).join('')}</select></td>
   <td><input class="txt" data-set="${P_('compras', x.ins.cod, 'proveedor')}" value="${esc(o.compras[x.ins.cod]?.proveedor || '')}" placeholder="—"></td></tr>`).join('')).join('')}
   </tbody></table></div>` : `<div class="panel soft"><h3>Esta obra todavía no genera listado de materiales</h3><p>Es un contrato de mano de obra: sus ítems tienen precio de contrato pero no análisis con insumos. Vinculá un análisis a cada ítem en <a href="#presupuesto">Cómputo y presupuesto</a> y el listado aparece acá con fechas de compra.</p></div>`);
 };
 
+const ESTADOS_C = ['Pendiente', 'Pedido', 'Comprado', 'En depósito'];
 const PLIEGO_MAP = [['Movimientos de suelos y trabajos preliminares', /prelim|suelo|demol|limpieza|varios/i], ['Estructura resistente', /hormig|estruct/i], ['Cubierta', /cubierta|techo/i], ['Mampostería', /mampost|tabique/i], ['Aislaciones', /aislac|impermeab/i], ['Revoques', /revoque/i], ['Contrapisos', /contrapiso/i], ['Carpetas', /carpeta/i], ['Pisos', /piso/i], ['Cielorrasos', /cielorr/i], ['Revestimientos', /revestim/i]];
 const COND_GEN = [
   'Orden y limpieza: el contratista mantendrá el sector de trabajo ordenado y limpio, retirará escombros y sobrantes al final de cada jornada y dejará la obra limpia al terminar sus trabajos.',
@@ -657,6 +662,8 @@ main.addEventListener('change', e => {
   if (a === 'pliegoRubro') { const cf = S.ui.pliego; cf.rubros = el.checked ? [...cf.rubros, el.value] : cf.rubros.filter(x => x !== el.value); return commit(); }
   if (a === 'contratoRubro') { snapshot(); const c = o.contratos.find(x => x.id === S.ui.contrato) || o.contratos[0]; c.rubros = el.checked ? [...c.rubros, el.value] : c.rubros.filter(x => x !== el.value); return commit(); }
   if (a === 'periodo') { snapshot(); cambiarPeriodo(o, el.value); toast(`Plan pasado a ${pL(o).pl}.`); return commit(); }
+  if (a === 'selC') { S.ui.selC = el.checked ? [...S.ui.selC, el.value] : S.ui.selC.filter(c => c !== el.value); return queueRender(); }
+  if (a === 'selGrupo') { const cods = compras(o).filter(x => String(x.semana) === el.dataset.w).map(x => x.ins.cod); S.ui.selC = el.checked ? [...new Set([...S.ui.selC, ...cods])] : S.ui.selC.filter(c => !cods.includes(c)); return queueRender(); }
   if (el.id === 'selProv') { S.ui.prov = el.value; return; }
   if (el.id === 'selContrato') { S.ui.contrato = el.value; S.ui.cert = null; return commit(); }
   if (el.id === 'plCierre') { S.ui.pliego.cierre = el.value; return commit(); }
@@ -680,6 +687,10 @@ main.addEventListener('click', e => {
   else if (a === 'print') { try { window.print(); } catch (err) { toast('La impresión no está disponible en esta vista previa.'); } }
   else if (a === 'delLinea') { snapshot(); S.apus[+b.dataset.k][b.dataset.s].splice(+b.dataset.j, 1); commit(); }
   else if (a === 'newApu') { snapshot(); const id = Math.max(0, ...S.apus.map(x => +x.id || 0)) + 1; S.apus.push({id, desc:'Nuevo análisis', u:'m2', rubro:'Obra civil', mat:[], mo:[], eq:[], puHoja:0}); S.ui.apu = String(id); commit(); }
+  else if (a === 'bulkEstado' || a === 'bulkProv') { const v = a === 'bulkEstado' ? $('#bulkEstado').value : $('#bulkProv').value.trim(); if (a === 'bulkProv' && !v) return toast('Escribí el nombre del proveedor.');
+    snapshot(); S.ui.selC.forEach(c => { o.compras[c] ||= {}; o.compras[c][a === 'bulkEstado' ? 'estado' : 'proveedor'] = v; }); toast(`${S.ui.selC.length} materiales actualizados.`); commit(); }
+  else if (a === 'bulkAll') { S.ui.selC = compras(o).map(x => x.ins.cod); queueRender(); }
+  else if (a === 'bulkNone') { S.ui.selC = []; queueRender(); }
   else if (a === 'resetIntro') { snapshot(); delete o.specIntro; commit(); }
   else if (a === 'resetCond') { snapshot(); delete o.condGen; commit(); }
   else if (a === 'insPliego') { snapshot(); const r = o.rubros.find(x => x.cod === b.dataset.r); o.specs[r.cod] = pliegoBase(r); commit(); }
