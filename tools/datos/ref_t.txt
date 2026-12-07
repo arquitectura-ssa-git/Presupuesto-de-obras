@@ -1,0 +1,178 @@
+A|DEMOLICIONES
+A.1|De mamposterías|m3||63442|63442
+A.2|De cielorraso de yeso suspendido|m2||6414|6414
+A.3|Remoción de cubierta de chapa|m2||16035|16035
+A.4|Picado de revoque y limpieza de junta|m2||7697|7697
+A.5|Levantado de piso y emparejado|m2||7697|7697
+A.6|Replanteo|m2|11768|5582|17350
+A.7|Limpieza de terreno|m2||3848|3848
+A.8|Demolición de losas de H° A°|m3||132452|132452
+1|MOVIMIENTOS DE SUELOS
+1.1|Excav. cimientos y carga de tierra|m3||47463|47463
+1.2|Excavación de sótanos|m3||46181|46181
+1.3|Excavación de pozos hasta 8 m|m3||74402|74402
+1.4|Relleno y compactación|m3||40408|40408
+1.5|Limpieza y nivelación|m3||38484|38484
+2|CIMIENTOS
+2.1|Excavación y relleno cimientos con H° C°|m3|139431|94304|233735
+2.2|Excavación y relleno horm. piedra bola y ripio|m3|168691|124469|293160
+3|AISLACIONES HIDRÓFUGAS
+3.10|Horiz. c/ pint. asfáltica|m2|37326|26021|63347
+3.20|Vert. c/ pint. asfált. y memb.|m2|13208|18480|31688
+3.30|Vert. c/ pint. asf.|m2|9487|14181|23668
+4|MAMPOSTERÍAS Y TABIQUERÍAS
+4.10|Submuración con lad. común|m3|199000|186704|385703
+4.2|Lad. común en elevación 0,30|m3|160095|153507|313601
+4.3|Lad. comunes de 0,15 m|m2|26033|43374|69406
+4.4|De 0,30 m con una cara vista|m3|201087|208200|409287
+4.5|De 0,15 con una cara vista|m2|32852|46872|79724
+4.6|De ladrillos comunes de 0,20|m2|32770|45364|78134
+4.7|Ladr. p/ vista de 0,20 m|m2|41467|52712|94180
+4.8|Tabique lad. común de 0,10 m|m2|12404|24190|36594
+4.9|Enchapado de ladrillo común|m2|13906|20420|34326
+4.10b|Tabique 8 cm esp. ladrillo hueco 8x18x33 con Hercal|m2|16008|19875|35883
+4.11|Tabique 8 cm esp. ladrillo hueco 8x18x33|m2|21664|20420|42083
+4.12|Tabique 12 cm de espesor ladrillos huecos 12x18x33|m2|26583|28587|55170
+4.13|Muro 18 cm ladrillos huecos de 18x18x33|m2|38681|31152|69833
+4.14|Muro de adobe, tierra cruda, mortero cementicio|m2|30680|25570|56250
+4.15|Bloques horm. 20x20x40|m2|28803|33943|62746
+4.16|Pared doble lad. común 0,15 y lad. hueco 8x18x33|m2|58812|54382|113194
+4.17|Muro de piedra vista|m3|47044|141806|188850
+4.18|Tabiques placas yeso c/ estructura metálica|m2|35735|25796|61531
+4.19|Tabiques placas antihumedad dos caras|m2|81949|31378|113327
+4.20|Ladrillo hormigón celular Retak 0,10 m|m2|40978|28587|69565
+4.21|Ladrillo hormigón celular Retak 0,25 m|m2|58601|30849|89450
+5|ESTRUCTURAS
+5.1|Hormigón de limpieza|m3|121990|155412|277402
+5.2|H° A° para bases sin excavación|m3|277969|137297|415266
+5.3|H° A° para columnas|m3|383685|484505|868190
+5.40|Losas llenas de H° A°|m3|489039|544627|1033666
+5.50|Vigas de H° A° 1:2:3|m3|392032|629049|1021082
+5.60|Plateas de H° A°|m3|387814|502580|890394
+5.70|Encadenados de H° A° 1:2:3|m3|352761|401765|754527
+5.80|H° A° p/ tanques, tabiques|m3|416305|625193|1041498
+5.90|Tabiques H° A°|m3|652085|651652|1303737
+5.10|Losa de viguetines pret. hasta 4 m de luz y bovedillas|m2|76933|73923|150855
+5.11|Hormigón elaborado H17 300 c/ bombeo|m3|163540|76968|240508
+5.12|Viga filigrana 20x30 H Ø16 diag. 10|ml|51396|9881|61278
+6|REVOQUES HASTA 3 M DE ALTURA
+6.1|Rústico interior (esp. 2 cm)|m2|5933|13539|19472
+6.2|Fino interior (esp. 0,5 cm)|m2|2997|12144|15141
+6.2b|Rústico exterior (esp. 2 cm) hasta 3 m de altura|m2|7066|19234|26300
+6.3|Fino exterior mandilado|m2|1392|16556|17948
+6.4|Toma de juntas en mampostería de piedras|m2|1352|25796|27148
+6.5|Toma de juntas lad. visto|m2|1596|22363|23959
+6.6|Azotado cementicio e: 1 cm|m2|2923|14406|17329
+6.7|Rev. fino exterior c/ material prep. Stuko|m2|3738|12031|15769
+6.8|Rev. fino a la cal|m2|1966|8486|10452
+6.9|Rev. ext. rústico bolseado 3 cm|m2|6270|12898|19168
+7|REVESTIMIENTOS
+7.1|Azulejos sobre mezcla|m2|23242|21080|44322
+7.2|Planchado cementicio|m2|5658|22779|28437
+7.3|De mármol blanco nac.|m2|487057|69169|556226
+7.4|Cerámico esmaltado 42x42 con pegamento|m2|33550|24513|58063
+7.5|Porcelanato 50x50 alto tránsito promedio|m2|63115|29869|92985
+7.6|Madera 3/4" pino machimbrada|m2|12228|35451|47679
+7.7|Piedra laja en muros|m2|109484|32886|142370
+7.8|Revest. refractario, tej. 12x25x2|m2|61694|32886|94580
+7.9|Rev. acrílico proyectado sobre revoque|m2|1571|14631|16203
+8|CONTRAPISOS
+8.1|De hormigón simple de 10 cm|m2|15579|13314|28892
+8.2|Hormigón simple de 7 cm sobre losa|m2|12192|16330|28522
+8.3|Alivianado c/ telgopor perlas x 10 cm|m2|21127|18705|39832
+8.4|Carpeta cementicia 3 cm|m2|6985|17838|24824
+8.5|Hormigón 15 cm con malla SIMA|m2|31439|18029|49468
+8.6|Hormigón elaborado H17 300 kg inc. bombeo|m3|150800|32070|182870
+9|CIELORRASOS
+9.1|A la cal bajo losa|m2|4862|23455|28317
+9.2|Yeso bajo losa incl. azotado|m2|5705|18480|24184
+9.3|Yeso s/ metal desplegado c/ aislación|m2|35309|50915|86224
+9.4|Mad. machimbrada c/ aislante|m2|38424|28361|66785
+9.5|Placas telgopor s/ est. madera|m2|21253|19763|41016
+9.6|Placas yeso tipo Durlock c/ aisl.|m2|35043|17838|52882
+9.7|PVC tablilla 20 cm x 8 mm x 5 m, 2,88 kg|m2|34666|19988|54654
+10|PISOS
+10.1|De cem. alisado coloreado|m2|10872|26775|37647
+10.2|De cemento fratazado 2 cm|m2|8047|20439|28486
+10.4|De mosaico calcáreo|m2|35198|21496|56694
+10.5|Mosaico granítico exterior 45x45 semipulido 30 mm|m2|51820|25796|77615
+10.6|Pulido a máquina piso granítico|m2|1311|13100|14411
+10.7|Cerámico esmalt. 45x45 alto tránsito|m2|70289|25570|95859
+10.8|Porcelanato pulido 45x45|m2|64306|28587|92892
+10.9|Parquet de algarrobo claro bastón roto|m2|32085|38087|70172
+10.10|Entablonado de quina|m2|79943|38087|118030
+10.11|Material plástico Flexiplast o similar|m2|17544|21306|38850
+10.12|De goma|m2|24185|22554|46739
+10.13|Flotante vinílico símil mad. de 6 mm de espesor|m2|50600|21306|71906
+10.14|De loseta de H° A° in situ|m2|23666|31828|55494
+10.15|De granza rubia lavada de 2 cm|m2|10512|23005|33517
+11|ESCALONES, UMBRALES, SOLIAS
+11.1|Umbrales de mármol blanco nac.|m2|489223|49407|538630
+11.2|Solias de madera dura quina de 12 cm|m2|8331|24802|33134
+12|ZÓCALOS
+12.1|Zócalo de mosaico calcáreo de 0,10 m de alto|ml|75034|10235|85269
+12.2|Zócalo granítico 15 cm|ml|11360|18480|29840
+12.3|Zócalo cerámico esmal. 15|m2|14127|10235|24362
+12.4|Zócalo de madera pino 10 cm|ml|26438|12497|38935
+12.5|Zócalo de goma|ml|4159|11743|15902
+13|CUBIERTAS
+13.1|Baldosa cerámica c/ aisl.|m2|75611|26853|102463
+13.2|Tejas francesas s/ entablonado|m2|106805|40357|147162
+13.3|Tejas francesas esmaltada color s/ entablonado cepillado|m2|139654|40357|180011
+13.4|Tejas coloniales s/ losa|m2|49910|30927|80837
+13.5|Tejas coloniales s/ entablonado|m2|77498|44275|121773
+13.6|Tejas plástico antigranizo s/ entablonado|m2|68946|41865|110811
+13.70|Chapa zinc acanalada con perfil C hasta 3 m|m2|33932|26402|60334
+13.8|Chapa zinc acanalada, perfil C y aislación térmica|m2|67960|43374|111334
+13.90|Chapa acanalada policarbonato translúcida|m2|47744|36283|84027
+13.10|Impermeabilización con membrana líquida 2 manos|m2|15630|10748|26378
+13.11|Membrana PVC aluminio 4 mm|m2|15509|12672|28181
+14|CARPINTERÍAS DE MADERA
+14.1|Puerta entrada eucaliptus grandis 43 mm c/ marco y herr. 1,20x2,10 pivotante|un|2185950|63362|2249312
+14.2|Puerta placa de pino 40 mm c/ marco ch. doblada n° 18|m2|224595|39300|263895
+14.3|Puerta placa de cedro p/ lustrar 43 mm c/ marco ch. doblada|m2|347878|63362|411240
+14.4|Puerta tablero cedro 43 mm c/ marco ch. doblada n° 18|m2|426942|56948|483890
+14.5|Ventana cedro c/ celosía y marco unificado 43 mm|m2|537190|46841|584031
+14.6|Puerta vidriada cedro hoja y marco madera|m2|471200|54382|525582
+15|CARPINTERÍA METÁLICA Y ALUMINIO
+15.1|Ventana c/ celosía c/ marco unificado ch. doblada n° 18|m2|104614|67240|309339
+15.2|Puerta chapa ciega pesada 0,70x2,00|m2|110565|67240|320050
+15.3|Ventana corr. pesada 1,50x1,00|m2|180063|67240|395685
+15.4|Vent. c/ celosía corrediza pesada 1,50x1,00|m2|223560|67240|465281
+15.5|Portón chapa pesada pleg. 3 hs 2,40x5 m|m2|639764|107585|1345227
+16|ALUMINIO LÍNEA MODENA
+16.1|Ventana dos hojas corr. AL 1000x1000 vidrio float 4 mm|un|481440|61128|542568
+16.2|Ventana dos hojas abrir al. 1000x1000 vidrio float 4 mm|un|510000|61128|571128
+16.3|Ventana dos hojas corredera aluminio 200x60 vidrio 4 mm|un|510000|61128|571128
+16.4|Ventana balcón corr. 1800x2050 con vidrio 4+4 AbALUM|un|631250|110030|741280
+16.5|Puerta 800x2050 vidriada con float 3+3|un|502500|110030|612530
+16.6|Puerta 800x2050 semi vidriada con float 4 mm|un|530000|110030|640030
+16.7|Ventana corred. 600x1000 float 4 mm|un|418800|64184|482984
+16.8|Ventana batiente 800x600 float 4 mm|un|206250|67240|273490
+16.9|Ventana 500x500 batiente|un|212500|66018|278518
+16.10|Ventana de abrir 500x1000 vidrio 4 mm|un|255000|67240|322240
+17|COLOCACIÓN DE MARCOS
+17.10|Hasta 2 m2|un||61128|61128
+17.20|Por m2|m2||46831|46831
+18|PINTURAS
+18.10|A la cal en muros|m2|3067|6336|9403
+18.20|Látex Alba p/ interior|m2|3871|7090|10961
+18.30|Látex Loxon p/ interior|m2|6097|7090|13187
+18.40|Látex Duralba p/ exteriores|m2|6152|10635|16788
+18.50|Látex Loxon p/ exteriores|m2|7331|7844|15175
+18.60|Esmalte sintético en carpintería metálica inc. antiox.|m2|21060|8824|29883
+18.70|Barniz sintético en carpintería de madera|m2|19084|8824|27908
+18.80|Lustre sintético a máquina en carpintería de madera|m2|4444|9465|13909
+18.90|Pintura epoxi (sin preparación de superficie)|m2|23634|14181|37815
+18.100|Lustre laqueado pisos de parquet|m2|5904|12672|18576
+18.11|Pulido y plastificado con materiales|m2|5904|12672|18576
+19|VIDRIOS
+19.10|Vidrios 3 mm|m2|69635|17156|86790
+19.20|Vidrios 4 mm|m2|76550|17156|93705
+19.3|Cristal espejo 4 mm|m2|124050|17156|141206
+20|INST. ELÉC. PROM. MÓDULO CENTRO BOCA
+20.10|Boca y/o centro con caño corrugado|un|109170|31497|140667
+21|PARED DE LADRILLO COMÚN
+21|Pared de ladrillo común 0,15 m de 2,50 m de altura, por metro lineal incluido cimientos y pilares cada 3 m, sin revoques|ml|90834|111063|201897
+22|CERCA PERIMETRAL
+22|Cerca perimetral alambre tejido romboidal incluye encad. H° A° inferior de 20x20|ml|63757|30531|94287

@@ -1,0 +1,417 @@
+1|ESTRUCT. H°|Excavación manual general x m3|72117,68
+2|ESTRUCT. H°|Cimiento cavado (0,40x0,6) x ml|17308,24
+3|ESTRUCT. H°|Cimiento cavado (0,30x0,50) x ml|10817,65
+4|ESTRUCT. H°|Cimiento cavado (0,40x0,50) x ml|14423,54
+5|ESTRUCT. H°|Base cavado 0,80x0,80x1 m|46155,31
+6|ESTRUCT. H°|Cimientos llenado x 1 m3 (en estratos de piedra bola, ripio bruto)|118492,36
+7|ESTRUCT. H°|Cimiento llenado (0,40x0,60) x ml (estratos piedra bola, ripio bruto fino)|28438,17
+8|ESTRUCT. H°|Cimiento llenado (0,30x0,50) x ml (estratos de piedra bola, ripio bruto)|17773,85
+9|ESTRUCT. H°|Refuerzos o soportes H° A° x m3, H18 (325 kg cem. Portl. x m3) para distribuc. de cargas|2596236,45
+10|ESTRUCT. H°|H° de limpieza H8 x 1 m3 (200 kg cemento Portland x m3)|86894,40
+11|ESTRUCT. H°|Base H° limpieza 5 cm de espesor H° 180 a 200 kg/m3 + centrado armadura|2558,13
+12|ESTRUCT. H°|Cimiento H° limpieza 0,4 cm ancho x 5 cm de espesor H° 180 a 200 kg/m3 x ml|1737,89
+13|ESTRUCT. H°|Base armado y llenado H° x m3|194966,16
+14|ESTRUCT. H°|Base armado y llenado H° (0,8x0,8x0,6)|74867,01
+15|ESTRUCT. H°|Base armado y llenado H° (1,00x1,00x0,80)|155972,93
+16|ESTRUCT. H°|Relleno y compactación tierra x m2 en capas hasta 10 cm de espesor|9375,30
+17|ESTRUCT. H°|Relleno y compactac. tierra sobre base 0,8 ml x 0,8 ml|6000,19
+18|ESTRUCT. H°|Relleno y compactac. tierra sobre base 1,50 ml x 1,50 ml|21094,42
+19|ESTRUCT. H°|Columna fuste precio x m3 encofrado independiente H° no visto hasta 2,7 m de altura (H18 325 kg/m3)|2163530,38
+20|ESTRUCT. H°|Columna fuste 0,20x0,20 x ml encof. independiente /m lineal (constr. en P. baja 2,7 m de alt. H° no visto)|86541,22
+21|ESTRUCT. H°|Columna fuste 0,20x0,20 x ml encof. independiente /m lineal (const. en P. alta + 2,7 m de altura H° no visto)|99522,40
+22|ESTRUCT. H°|Columna fuste x m3 encof. dentro mampost. /m lineal (constr. en P. baja hasta 2,7 m de alt. no H° visto)|1947177,34
+23|ESTRUCT. H°|Columna fuste 0,15x0,15 x ml encof. dentro mampost. /m lineal (const. en P. baja hasta 2,7 m de alto H° no visto)|43811,49
+24|ESTRUCT. H°|Columna fuste 0,15x0,15 x ml encof. dentro mampost. /m lineal (constr. en P. alta a más de 2,7 m de alt. H° no visto)|50383,21
+25|ESTRUCT. H°|Columna fuste 0,15x0,20 x ml encof. dentro mampost. /m lineal (const. en P. baja hasta 2,7 m de alto H° no visto)|58415,32
+26|ESTRUCT. H°|Columna H° terminación superficial revoque rústico fratazado hasta 0,3 m ancho x lado x ml|4437,16
+27|ESTRUCT. H°|Columna H° terminación superficial revoque rústico + enlucido mandilado hasta 0,3 m ancho x lado x ml|6490,59
+28|ESTRUCT. H°|Arriostramientos (encadenados) precio x m3 (adicionar un 15% cuando supere los 2,7 m hasta 5 m)|1802941,98
+29|ESTRUCT. H°|Encadenado horiz. inferior (viga riostra inf.) x m lineal (0,15x0,15)|40566,19
+30|ESTRUCT. H°|Encadenado horiz. inferior (viga riostra inf.) x m lineal (0,15x0,30)|81132,39
+31|ESTRUCT. H°|Encadenado horiz. sup. (viga riostra sup.) x m lineal (0,15x0,15) a partir de 2,7 hasta 5 m de altura|46651,12
+32|ESTRUCT. H°|Encadenado horiz. sup. (viga riostra sup.) x m lineal (0,15x0,20) a partir de 2,7 hasta 5 m de altura|62201,50
+33|ESTRUCT. H°|Encadenado vertical (columna arriostramiento) 0,15x0,15 x m lineal hasta 2,7 m de altura|40566,19
+34|ESTRUCT. H°|Encadenado vertical (columna arriostramiento) 0,15x0,15 x m lineal construcc. superior a 3 m de altura hasta 5 m|46651,12
+35|ESTRUCT. H°|Vigas precio x m3 (adicionar 15% cuando supere los 3 m hasta 5 m)|2596236,45
+36|ESTRUCT. H°|Viga 20x30x100 x m lineal (no H° visto)|155774,19
+37|ESTRUCT. H°|Viga 20x20x100 x m lineal (no H° visto)|103849,46
+38|ESTRUCT. H°|Viga H° terminación superficial: revoque rústico fratazado hasta 0,3 m ancho x lado x ml|4369,93
+39|ESTRUCT. H°|Viga H° terminación superficial: revoque rústico + enlucido mandilado hasta 0,3 m ancho x lado x ml|9748,31
+40|ESTRUCT. H°|Losa viguetas bovedillas 9-12 armado y llenado, superficie mayor a 15 m2|60506,74
+41|ESTRUCT. H°|Losa viguetas bovedillas 17 armado y llenado, superficie mayor a 15 m2|67229,71
+42|ESTRUCT. H°|Losa viguetas bovedillas 9-12 armado y llenado, superficie menor a 15 m2|72271,94
+43|ESTRUCT. H°|Losa viguetas bovedillas 17 armado y llenado, superficie menor a 15 m2|78994,91
+44|ESTRUCT. H°|Coloc. de insertos metálicos en vigas o columnas en seco: perforación + anclaje mecánico o químico x unidad hasta Ø12|11092,90
+45|ESTRUCT. H°|Coloc. de insertos metálicos en vigas o columnas en húmedo (previo llenado elem. estructural) x unidad hasta Ø16|3966,55
+46|ESTRUCT. H°|Coloc. de insertos placa metálica en viga o columna en húmedo x cm2 x unidad|40,34
+47|ESTRUCT. H°|Coloc. de insertos placa metálica en viga o columna en seco + anclaje mecánico o químico x cm2 x unidad|168,07
+48|ESTRUCT. H° X VOLUM.|Excavación (grandes obras) grandes volúmenes x cantidad el m3|54809,44
+49|ESTRUCT. H° X VOLUM.|Cimiento cavado (grandes obras): galpones, medianeras, cierre completo de terreno en barrios, ej. cimiento (0,4x0,6x1 ml)|13154,26
+50|ESTRUCT. H° X VOLUM.|Excavación piscina (gran volumen) ej. (3x4x1,5 m) = 18 m3|986569,85
+51|ESTRUCT. H° X VOLUM.|Cimientos llenado (grandes obras) estratos con piedra bola, ripio bruto, galpones, barrios, por cantidad el m3|83028,69
+52|ESTRUCT. H° X VOLUM.|Cimientos (grandes obras): galpones, medianeras, cierre completo de terreno en barrios, ej. cimiento (0,4x0,6x1 ml)|19926,89
+53|ESTRUCT. H° X VOLUM.|Bases armado (grandes obras) x cantidad 0,8x0,8 (parrilla y atado pie armadura de columna aplomada en excavación)|31597,96
+54|ESTRUCT. H° X VOLUM.|Bases llenado m3 (grandes obras)|70927,34
+55|ESTRUCT. H° X VOLUM.|Relleno y compactac. x m2 en capas hasta 10 cm de espesor (grandes superficies)|11765,20
+56|ESTRUCT. H° X VOLUM.|Encadenado horiz. inf. x m3 (grandes obras)|672297,10
+57|ESTRUCT. H° X VOLUM.|Encadenado horiz. sup. x m3 hasta 3 m altura (grandes obras)|739526,81
+58|CONTRAP. CARP. REVEST. PISO|Contrapiso sin malla ni rellenos x m3|387286,83
+59|CONTRAP. CARP. REVEST. PISO|Contrapiso: adicionar malla SIMA de Ø4,2 hasta malla Ø8 electrosold. x m2|5598,62
+60|CONTRAP. CARP. REVEST. PISO|Contrapiso 5 cm de espesor sin malla x m2|19364,34
+61|CONTRAP. CARP. REVEST. PISO|Contrapiso 7 cm de espesor sin malla x m2|27110,08
+62|CONTRAP. CARP. REVEST. PISO|Contrapiso 10 cm de espesor sin malla x m2|38728,68
+63|CONTRAP. CARP. REVEST. PISO|Contrapiso 7 cm de espesor con malla SIMA 15x15 Ø4,2 o 5 x m2|32708,72
+64|CONTRAP. CARP. REVEST. PISO|Contrapiso 10 cm de espesor con malla SIMA 15x15 Ø4,2 o 5 x m2|44327,32
+65|CONTRAP. CARP. REVEST. PISO|Contrapiso alivianado con poliestireno expandido o similar x m3 sin malla electrosold. (en altura agregar 12%)|403859,00
+66|CONTRAP. CARP. REVEST. PISO|Contrapiso alivianado con poliestireno expandido o similar 5 cm espesor x m2|20192,95
+67|CONTRAP. CARP. REVEST. PISO|Contrapiso alivianado con poliestireno expandido o similar 7 cm espesor x m2|28270,13
+68|CONTRAP. CARP. REVEST. PISO|Contrapiso alivianado con poliestireno expandido o similar 10 cm espesor x m2|40385,90
+69|CONTRAP. CARP. REVEST. PISO|Contrapiso terminac. fratazado, adicionar x m2|5769,41
+70|CONTRAP. CARP. REVEST. PISO|Contrapiso terminac. fratazado y mandilado, adicionar x m2|7211,77
+71|CONTRAP. CARP. REVEST. PISO|Contrapiso terminac. alisado cementicio llana manual, adicionar x m2|12260,01
+72|CONTRAP. CARP. REVEST. PISO|Contrapiso terminac. alisado cementicio llana manual color (ferrite), adicionar x m2|14423,54
+73|CONTRAP. CARP. REVEST. PISO|Contrapiso terminac. bordes de refuerzos frataz. hasta 10 cm ancho x ml|10817,65
+74|CONTRAP. CARP. REVEST. PISO|Rellenos H° simple banquinas, desniveles, umbrales x cm de altura x m2|9526,45
+75|CONTRAP. CARP. REVEST. PISO|Cañero H° para inst. eléctrica-sanitaria x ml (base en H° liviano p/ cañerías instalac. bajo tierra 5 cm espesor)|1955,12
+76|CONTRAP. CARP. REVEST. PISO|Baldozones, tapas de pozos, cámaras u obras de arte en H° A° in situ de 4 a 6 cm espesor x m2|107567,11
+77|CONTRAP. CARP. REVEST. PISO|Carpeta cementicia x m2|11618,60
+78|CONTRAP. CARP. REVEST. PISO|Carpeta cementicia con pendientes, baños, galerías, etc. x m2|14656,08
+79|CONTRAP. CARP. REVEST. PISO|Cerámico (piso) colocación sin carpeta x m2 ni empastinado|21635,30
+80|CONTRAP. CARP. REVEST. PISO|Cerámico revestimiento x m2 sin empastinado|21635,30
+81|CONTRAP. CARP. REVEST. PISO|Cerámico colocación sin carpeta con detalles especiales x m lineal|32976,17
+82|CONTRAP. CARP. REVEST. PISO|Guardas simples una pieza de hasta 15 cm de alto para piso o revestimiento x ml|11065,34
+83|CONTRAP. CARP. REVEST. PISO|Guardas compuestas más de una pieza de hasta 15 cm de alto para piso o revestimiento x ml|19375,33
+84|CONTRAP. CARP. REVEST. PISO|Zócalos cerámicos x ml sin empastinado|9160,05
+85|CONTRAP. CARP. REVEST. PISO|Pisos vinílicos en rollo x m2|8793,65
+86|CONTRAP. CARP. REVEST. PISO|Zócalos madera p/ Durlock colocación x ml|5129,63
+87|CONTRAP. CARP. REVEST. PISO|Granítico (piso) colocación sin carpeta x m2 ni empastinado|25648,13
+88|CONTRAP. CARP. REVEST. PISO|Zócalos granítico x ml|13923,27
+89|CONTRAP. CARP. REVEST. PISO|Coloc. revest. losas, mármoles, grandes bloques en banquinas, desniveles, umbrales x m2|58624,31
+90|CONTRAP. CARP. REVEST. PISO|Porcelanato (piso) colocación sin carpeta x m2|39602,55
+91|CONTRAP. CARP. REVEST. PISO|Porcelanato grandes piezas (0,60x0,40 cada pieza) (piso) colocación sin carpeta x m2|42869,02
+92|CONTRAP. CARP. REVEST. PISO|Zócalos porcelanato x ml cortado en obra|16359,85
+93|CONTRAP. CARP. REVEST. PISO|Empastinado piso o revestimiento (junta hasta 2 mm) x m2|2564,81
+94|CONTRAP. CARP. REVEST. PISO|Empastinado zócalos junta hasta 3 mm x ml|776,77
+95|CONTRAP. CARP. REVEST. PISO|Empastinado piso junta ancha (10 mm hasta 20 mm) x m2|13432,29
+96|CONTRAP. CARP. REVEST. PISO|Empastinado zócalos junta ancha x ml|1293,40
+97|PARAMENTOS|Capa aisladora horiz. (alisado + pintura + plástico 200 micrones) x m2|50549,89
+98|PARAMENTOS|Capa aisladora alisado cem. + pintura + plástico, ej. muro 0,15 x ml|7582,48
+99|PARAMENTOS|Capa aisladora alisado cem. + pintura + plástico, ej. muro 0,30 x ml|15164,97
+100|PARAMENTOS|Capa aisladora horiz. x m2 alis. cement., pint. asf. y barrera hidróf. (100 a 200 micrones) grandes obras, por volumen|28733,62
+101|PARAMENTOS|Capa aisladora vert. x m2|38472,20
+102|PARAMENTOS|Capa aisladora inyección química hidrófuga muro 0,15 x ml|51296,27
+103|PARAMENTOS|Capa aisladora inyección química muro 0,30 x ml|53494,68
+104|PARAMENTOS|Capa aisladora reconstrucción muro de 0,15 esp. (incluye calado de muro, rearmado de capa, sin coloc. de zócalos)|83173,24
+105|PARAMENTOS|Capa aisladora reconstrucción muro de 0,30 esp. (incluye calado de muro, rearmado de capa, sin coloc. de zócalos)|92699,69
+106|PARAMENTOS|Capa aisladora horiz. muro x m2 (alisado más pintura) grandes obras|28847,07
+107|PARAMENTOS|Mampostería 0,10 y 0,15 hasta 2,20 m de altura, precio x m2|22717,07
+108|PARAMENTOS|Mampostería 0,10 y 0,15 más de 2,3 m hasta 3,5 m de altura, precio x m2 (adición 15%)|26124,63
+109|PARAMENTOS|Mampostería 0,20 y 0,30 hasta 2,2 m de altura, precio x m2|52249,26
+110|PARAMENTOS|Mampostería 0,20 y 0,30 más de 2,3 m hasta 3,5 m de altura, precio x m2|60086,65
+111|PARAMENTOS|Mampostería 0,15 ladrillo visto hasta 2 m s/ emboquillado, precio x m2|43068,68
+112|PARAMENTOS|Mampostería 0,15 ladrillo visto más 2 m hasta 3,5 m de altura, precio x m2 s/ emboquillado|49528,98
+113|PARAMENTOS|Mampostería ladrillos huecos 0,12 (12x18x33), precio x m2|18686,50
+114|PARAMENTOS|Mampostería ladrillos huecos 0,18 (18x18x33), precio x m2|18686,50
+115|PARAMENTOS|Mampostería 0,12 ladrillos huecos (12x18x33) más de 2,2 m de altura, precio x m2|25962,36
+116|PARAMENTOS|Mampostería 0,18 ladrillos huecos (18x18x33) más de 2,2 m de altura, precio x m2|25962,36
+117|PARAMENTOS|Mampostería bloques industriales (20x20x40) hasta 2,2 m, precio x m2|36058,84
+118|PARAMENTOS|Mampostería bloques industriales (20x20x40) más de 2,2 m hasta 3,5 m, precio x m2|41467,67
+119|PARAMENTOS|Emboquillado x m2 enrasado|11422,19
+120|PARAMENTOS|Emboquillado a más de 2 m de altura enrasado (agregar 25%)|14406,52
+121|PARAMENTOS|Emboquillado x m2 junta tomada|17308,24
+122|PARAMENTOS|Pilar ladrillo visto emboquillado junta tomada de 0,30x0,30x1 m lineal|72032,59
+123|PARAMENTOS|Pilar ladrillo visto 0,45x0,45x1 m lineal más armado, llenado de columna hueco central y emboquillado junta tomada|125476,13
+124|PARAMENTOS|Castigado cementicio x m2|8060,84
+125|PARAMENTOS|Rústico exterior hasta 2,5 m altura x m2|18320,10
+126|PARAMENTOS|Rústico fratazado incluye castigado cementicio con impermeab. exterior hasta 2,7 m altura|26380,94
+127|PARAMENTOS|Rústico fratazado incluye castigado cementicio con impermeab. exterior en altura (más de 3 m y hasta 7 m de altura)|32243,37
+128|PARAMENTOS|Rústico interior o exterior grandes sup. x m2|15388,88
+129|PARAMENTOS|Rústico interior habitaciones x m2|18320,10
+130|PARAMENTOS|Relleno de cañerías en muros (gas, sanitarios agua fría o cal., tapado) x m lineal|2442,28
+131|PARAMENTOS|Relleno de cañerías en muros (electricidad, tapado) x m lineal|1755,39
+132|PARAMENTOS|Fino interior x m2|11515,52
+133|PARAMENTOS|Revest. muros (coloc. de cerámicos int.) sin jaharro hasta 2,5 m de altura|18686,50
+134|PARAMENTOS|Revest. muros (coloc. de cerámicos) en altura sin jaharro ext. de 2,5 hasta 4 m de altura (frente edif., patios al ext., etc.)|40304,21
+135|PARAMENTOS|Mochetas, guardapolvos pequeños hasta 7x10 cm lisos sin adornos x m lineal|21984,12
+136|PARAMENTOS|Durlock revest. medio forro placas 12,5 perfilería 70 mm terminado (tabique o cielorraso) sin aislación térm. x m2|27883,58
+137|PARAMENTOS|Durlock tabique forrado placas 12,5 perfilería 70 mm sin aislación térm. o acústica x m2|31876,97
+138|PARAMENTOS|Durlock tabique forrado placas 9,5 perfilería 35 mm sin aislación térm. o acústica x m2|29312,15
+139|PARAMENTOS|Mampostería 0,30 ladrillo visto hasta 2 m s/ emboquillado, precio x m2|43601,83
+140|PARAMENTOS|Mampostería 0,30 ladrillo visto altura más de 2 m hasta 3,5 m s/ emboquillado, precio x m2|64120,34
+141|PARAMENTOS|Revest. muros (coloc. de cerámicos) en altura, mochetas, jambas, etc. x m lineal|26380,94
+142|PARAMENTOS|Revest. muros (coloc. de cerámicos) en altura sin jaharro ext. sup. a 4 m de altura (frente edif., patios al ext., etc.)|52395,47
+143|PARAMENTOS|Revest. muros (coloc. de porcelanato) en interior (cocina, baño, etc.)|39571,41
+144|PARAMENTOS|Fino exterior x m2|12203,43
+145|PARAMENTOS|Babetas (material) triangular en altura, terminaciones esquineros, ángulos, techos, tapias, etc. x ml|15315,60
+146|PARAMENTOS|Rústico jaspeado con cuchara sin base de revoque|16854,49
+147|PARAMENTOS|Rústico jaspeado con salpicadora en base de jaharro nivelado (Iggam sobre revoque grueso aplomado)|37373,00
+148|PARAMENTOS|Rústico jaspeado con salpicadora en base de jaharro nivelado en altura (Iggam sobre revoque grueso aplomado)|43235,43
+149|PARAMENTOS|Rústico exterior en altura más de 3 m hasta 7 m altura|24182,53
+150|PARAMENTOS|Durlock revest. medio forro (tabique o cielorraso) placas sola 12,5 x m2|12315,25
+151|PARAMENTOS|Durlock perfilería sola 70 mm (tabique o cielorraso) sin aislación térm. x m2|9759,25
+152|PARAMENTOS|Durlock aislación térm. en tabique o cielorraso, entretejido de alambre galvanizado x m2|5344,35
+153|PARAMENTOS|Durlock revest. medio forro (tabique o cielorraso) placas sola 9,5 x m2|10921,07
+154|PARAMENTOS|Durlock perfilería sola 35 mm (tabique o cielorraso) sin aislación térm. x m2|9759,25
+155|PARAMENTOS|Durlock perfil omega fijación con tacos en muro x m2|9160,05
+156|PARAMENTOS|Durlock revest. medio forro placas 9,5 perfilería 35 mm terminado (tabique o cielorraso) sin aislación térm. x m2|26489,41
+157|PARAMENTOS|Durlock coloc. cinta (tabique o cielorraso) x m2|5809,08
+158|PARAMENTOS|Durlock cajón dos caras placas 9,5 perfilería 35-70 mm x m3|476322,50
+159|CUBIERTA CIELORR. AISLAC.|Coloc. de cubierta chapa x m2 estruct. + chapas sin apretada ni canaletas|47632,25
+160|CUBIERTA CIELORR. AISLAC.|Coloc. de cubierta chapa x m2 y hasta 3,5 m de altura (chapa sola, sobre estructura existente, sin apretada ni canaletas)|16735,99
+161|CUBIERTA CIELORR. AISLAC.|Coloc. de cubierta tejas francesa con mezcla en estructura de hormigón x m2|34808,18
+162|CUBIERTA CIELORR. AISLAC.|Coloc. de cubierta tejas colonial con mezcla en estructura de hormigón x m2|31144,16
+163|CUBIERTA CIELORR. AISLAC.|Coloc. de aislante térmico (lana de vidrio o similar) incluye entretejido de alambre galv. menos de 60 m2|11175,26
+164|CUBIERTA CIELORR. AISLAC.|Cielorraso Durlock con perfilería 35 mm (mayor a 12 m2)|26489,41
+165|CUBIERTA CIELORR. AISLAC.|Cielorraso Durlock (menos de 3 m2) trabajo mínimo / detalles / cajones / desniveles|141999,74
+166|CUBIERTA CIELORR. AISLAC.|Cielorraso "Cielotex" hasta 2,7 m de altura|13244,70
+167|CUBIERTA CIELORR. AISLAC.|Cielorraso telgopor hasta 2,7 m de altura x m2|8060,84
+168|CUBIERTA CIELORR. AISLAC.|Coloc. de memb. alum. detalles especiales, embud., babetas, trab. mínimo unitario /m lineal o unidad|25648,13
+169|CUBIERTA CIELORR. AISLAC.|Coloc. de babeta chapa zincada en cubierta chapa o teja /m lineal|35928,58
+170|CUBIERTA CIELORR. AISLAC.|Coloc. de rejillas vent., gas, cielorr., etc. 30x15 el par en altura hasta 3 m (incluye el pase de muro hasta 0,3 m espesor)|22350,52
+171|CUBIERTA CIELORR. AISLAC.|Coloc. de moldura telgopor x ml|5479,37
+172|CUBIERTA CIELORR. AISLAC.|Coloc. de membrana aluminizada en losa (Lamiplas x rollo 10 m2)|95264,50
+173|CUBIERTA CIELORR. AISLAC.|Coloc. de membrana aluminizada babetas x ml|12824,07
+174|CUBIERTA CIELORR. AISLAC.|Coloc. de membrana aluminizada en chapa acanalada (Lamiplas x rollo 10 m2)|118347,82
+175|CUBIERTA CIELORR. AISLAC.|Coloc. de rejillas vent., gas, cielorr., etc. 15x15 el par en altura hasta 3 m (incluye pase de muro hasta 0,3 m espesor)|18320,10
+176|CUBIERTA CIELORR. AISLAC.|Coloc. de entablonado madera 1/2" hasta 1 1/2" x m2|31510,57
+177|CUBIERTA CIELORR. AISLAC.|Coloc. de estructura vigas o cabio madera 5"x3" hasta 3 m luz x m lineal|10625,66
+178|CUBIERTA CIELORR. AISLAC.|Coloc. de estructura vigas cabios madera hasta 7" hasta 5 m luz x m lineal|8427,24
+179|CUBIERTA CIELORR. AISLAC.|Colocación de herrajes de apoyo en vigas estr. madera c/u|9160,05
+180|CUBIERTA CIELORR. AISLAC.|Colocación de estructura madera alfajías 2"x3" para techo sobre vigas estr. madera c/u x m lineal|5598,62
+181|CUBIERTA CIELORR. AISLAC.|Coloc. de cubierta tejas francesa clavada en estructura de madera x m2|26014,54
+182|CUBIERTA CIELORR. AISLAC.|Coloc. de cubierta tejas colonial clavada en estructura de madera x m2|30777,76
+183|CUBIERTA CIELORR. AISLAC.|Coloc. de aisl. térm. (lana de vidrio o similar) entretej. de alamb. galv. o red plást., superf. superior a 60 m2 y hasta 4,5 m de alt.|8793,65
+184|CUBIERTA CIELORR. AISLAC.|Cielorraso Durlock con perfilería 35 mm (menos de 12 m2)|33111,76
+185|CUBIERTA CIELORR. AISLAC.|Cielorraso Durlock con perfilería 70 mm (mayor a 12 m2)|33552,65
+186|CUBIERTA CIELORR. AISLAC.|Arreg. en cielorr. de yeso, agujeros de diámetros hasta 70 cm con agreg. de metal despleg., alfaj. x unid.|158508,43
+187|TERMINAC. PINTURA|Pintura muros/cielorr. látex exterior x m2 pared virgen, sellador fijador y dos manos (alt. hasta 5 m)|9375,30
+188|TERMINAC. PINTURA|Pintura muros/cielorr. látex ext. x m2 dos manos, arregl. grietas medianas a grandes, sacar pint. vieja (alt. hasta 5 m)|11250,36
+189|TERMINAC. PINTURA|Pintura muros/cielorr. interior x m2 pared virgen, sellador fijador y dos manos látex|7211,77
+190|TERMINAC. PINTURA|Pintura muros/cielorr. interior x m2 arreglos menores enduido, sellador fijador y dos manos látex|8654,12
+191|TERMINAC. PINTURA|Pintura muros/cielorr. látex satinado int. color x m2, terminación fina, planchado enduido y terminación|21635,30
+192|TERMINAC. PINTURA|Enduido (planchado completo) muros/cielorrasos lijado terminación fina x m2|6180,20
+193|TERMINAC. PINTURA|Pint. pisos impermeabilizante acrílico x m2 2 manos|9784,60
+194|TERMINAC. PINTURA|Pintura asfáltica ext. muros hasta 3 m altura x m2|5459,14
+195|TERMINAC. PINTURA|Pintura asfáltica ext. muros en altura superior a 3 m y hasta 8 m x m2|11128,24
+196|TERMINAC. PINTURA|Pintura asfáltica o emulsión techos losa x m2|5048,24
+197|TERMINAC. PINTURA|Pint. membrana líquida cubiertas impermeabilizante 4 manos 40 micrones x m2|15865,89
+198|TERMINAC. PINTURA|Lavado con ácido o lavandina muros ladrillo visto y pintura acrílica 3 manos x m2 hasta 2,7 m de altura|18750,60
+199|TERMINAC. PINTURA|Lavado con ácido o lavandina muros x m2 hasta 2,7 m de altura|4038,59
+200|TERMINAC. PINTURA|Lijado carpintería metálica x m2|4696,61
+201|TERMINAC. PINTURA|Remoción completa de pintura vieja con removedor o proceso mecánico, carpintería metálica, rejas, etc. x m2|12378,10
+202|TERMINAC. PINTURA|Pint. carpint. vidrio repartido x m2 x mano|5103,65
+203|TERMINAC. PINTURA|Pint. carpint. x mano x m2|5870,76
+204|TERMINAC. PINTURA|Pint. carpint. celosía x m2 x mano|7044,91
+205|TERMINAC. PINTURA|Pint. carpint. puerta chapa lijado, antiox. o convert. y pintura sintético 2 manos en pta. 2x0,80-0,90 completa y marco|84878,43
+206|TERMINAC. PINTURA|Pint. carpint. ventana chapa celosía lijad., antiox. o convert. y pint. sintet. 2 manos en vent. 1,2x1 m completa y marco|48130,82
+207|TERMINAC. PINTURA|Pint. carpint. ventana chapa celosía lijad., antiox. o convert. y pint. sintet. 2 manos en vent. 1,5x1 m completa y marco|56584,71
+208|TERMINAC. PINTURA|Pint. carpint. ventana chapa celosía lijad., antiox. o convert. y pint. sintet. 2 manos en vent. 2x1 m completa y marco|86981,15
+209|TERMINAC. PINTURA|Pint. carpint. vent. chapa hoja vidr. repartido lijad., antiox. o convert. y pint. sintet. 2 manos en vent. 1,5x1 m compl. y marco|40015,09
+210|TERMINAC. PINTURA|Pint. carpint. vent. chapa hoja vidr. repartido lijad., antiox. o convert. y pint. sintet. 2 manos en vent. 2x1 m compl. y marco|50222,38
+211|TERMINAC. PINTURA|Pint. carpint. vent. chapa hoja vidr. repartido lijad., antiox. o convert. y pint. sintet. 2 manos en vent. 1,2x1 m compl. y marco|33890,71
+212|TERMINAC. PINTURA|Pint. carpint. puerta madera lijado y pintura sintético 2 manos en pta. 2x0,80-0,90 completa y marco|70732,02
+213|TERMINAC. PINTURA|Pint. carpint. ventana madera celosía lijad. y pint. sintet. 2 manos en vent. 1,2x1 m completa y marco|67973,48
+214|TERMINAC. PINTURA|Pint. carpint. ventana madera celosía lijad. y pint. sintet. 2 manos en vent. 1,5x1 m completa y marco|76378,80
+215|TERMINAC. PINTURA|Pint. carpint. ventana madera celosía lijad. y pint. sintet. 2 manos en vent. 2x1 m completa y marco|86976,81
+216|TERMINAC. PINTURA|Pint. carpint. x cantidad x m2 (mayor a 4 unidades o superficies mayores a 18 m2) x mano|4696,61
+217|TERMINAC. PINTURA|Reja metálica lijado y raspado con espátula si la pintura o el sustrato está en buenas condiciones|25463,53
+218|TERMINAC. PINTURA|Reja metálica remoción completa pintura c/ removedor x m2|32183,07
+219|TERMINAC. PINTURA|Pint. reja metálica coloc. de antióxido o convert. o pint. sintet. x mano x m2|8806,14
+220|TERMINAC. PINTURA|Pint. reja metálica lijad., pint. 1 mano de antióxido o convertidor y esmalte sintét. 2 manos x m2|52054,05
+221|TERMINAC. PINTURA|Pint. reja metálica con removedor, coloc. de antióxido o convert. + pint. sintet. 2 manos x m2|37572,85
+222|TERMINAC. PINTURA|Coloc. de alacenas cocinas en MDF o madera de 0,5x0,8 a 0,50 de altura sobre mesada x ml, sin coloc. ceram.|93932,13
+223|TERMINAC. PINTURA|Coloc. de bajomesadas cocinas en MDF o madera 0,6x0,85, tramos sin pileta coc. ni conex. de agua, gas, etc., sin coloc. ceram.|78276,77
+224|TERMINAC. PINTURA|Coloc. de alacenas cocinas en MDF o madera de 0,5x0,8 a 0,50 de altura sobre mesada con conex. campana, extract., etc. ml|35615,93
+225|TERMINAC. PINTURA|Coloc. de bajomesadas cocina en MDF o madera 0,6x0,85, tramos con pileta cocina y conex. de agua, gas, etc., sin coloc. ceram.|28179,64
+226|TERMINAC. PINTURA|Coloc. de alacenas cocinas en A° inox. o chapa 0,5x0,8 a 0,50 de altura sobre mesada x ml, sin coloc. ceram.|13698,44
+227|TERMINAC. PINTURA|Coloc. de bajomesadas cocina en A° inox. o chapa (0,6x0,85), tramos sin pileta coc. ni conex. de agua, gas, etc., sin coloc. ceram.|23483,03
+228|TERMINAC. PINTURA|Coloc. de alacenas cocinas en A° inox. o chapa 0,5x0,8 a 0,50 de altura sobre mesada x ml, sin coloc. ceram.|100760,53
+229|TERMINAC. PINTURA|Coloc. de bajomesadas cocina en A° inox. o chapa (0,6x0,85), tramos con pileta coc. y conex. de agua, gas, etc., sin coloc. ceram.|103325,34
+230|TERMINAC. PINTURA|Estanterías melamina/madera sobre estruct. metal con terminac. bordes en ángulos, fresados, etc. colocac./fijación x m2|17501,06
+231|TERMINAC. PINTURA|Colocación de adornos, cuadros, repisas, espejos, soportes, etc. hasta 0,30x0,30 de lado, pegados o colgados x unidad|4109,53
+232|TERMINAC. PINTURA|Coloc. de espejos pegados o colgados en baño, cocina, loc. comercial, etc. x m2|26170,85
+233|TERMIN. PINT. X VOLUM.|Pint. látex int. blanco grandes superf. (barrios, escuelas, etc., con detalles, grietas, arreglos, lijado, fijador y látex 2 manos)|7063,20
+234|TERMIN. PINT. X VOLUM.|Pint. látex int. color grandes superficies (barrios, escuelas, etc., con detalles, grietas, arreglos, lijado, fijador y látex 2 manos)|8243,62
+235|TERMIN. PINT. X VOLUM.|Pintura látex blanco muros interior, enduido, trabajos de arreglos menores, grandes superficies (barrios, escuelas, etc.)|5948,44
+236|TERMIN. PINT. X VOLUM.|Pintura látex color muros interior, enduido, trabajos de arreglos menores (barrios, escuelas, etc.)|7145,86
+237|TERMIN. PINT. X VOLUM.|Pint. látex int. blanco (sustrato en buen estado, lijado, fijador y látex 2 manos, barrios, escuelas, etc.)|4480,65
+238|TERMIN. PINT. X VOLUM.|Pint. látex int. color grandes superf. (sustrato en buen estado, lijado, fijador y látex 2 manos, barrios, esc.)|5662,61
+239|TERMIN. PINT. X VOLUM.|Pint. látex ext. grandes superf. dos manos solo pintura sin arreglos ni enduido en altura sup. a 5 m altura x m2|15747,51
+240|ESTRUCT. MET.|Rejas simples sin mold. o adornos x m2 sin colocac., m. de obra (prec. entre el 90 a 100% del costo tot. de los mat. para su const.)|102000,58
+241|ESTRUCT. MET.|Rejas, vallados instalac. 2 m de altura x ml, m. de o. soport. en muro inf. o base de H° en tierra (sin construcc. muros o pilares)|20083,18
+242|ESTRUCT. MET.|Rejas x m2, m. de obra colocación en ventanas (amurado) hasta 2,5 m de altura (P. baja)|36039,53
+243|ESTRUCT. MET.|Rejas x m2, m. de obra colocación en ventanas (amurado) hasta 6,5 m, trabajo en altura|100910,83
+244|ESTRUCT. MET.|Rejas puertas de seguridad colocación, amurado, dimensiones reja hasta 2 m2, m. de obra|46860,76
+245|ESTRUCT. MET.|Portones, reja combinado planch. hierro liso, c. estructur. diseños simples x m2, M.O. monto 100% costo material|164686,91
+246|ESTRUCT. MET.|Colocación puertas o portones tipo rejas de seguridad, valores x m2|33804,16
+247|ESTRUCT. MET.|Reparación trabajo mínimo soldadura (trabajo único, traslado de equipo y operario para ese trabajo específico)|59357,11
+248|ESTRUCT. MET.|Sop., protecc., cobertores, etc., trab. detalles herrería chicos, m. obra s/ colocación (precio aprox. x m2)|76211,60
+249|ESTRUCT. MET.|Coloc. vigas estr. construcc. en seco por m lineal, muro de 0,15 hasta 4 m luz x 1 perf. met. "I" (IPN, UPN), viguetas, vig. premold.|84272,44
+250|ESTRUCT. MET.|Coloc. vigas estr. construcc. en seco por m lineal, muro de 0,30 hasta 4 m luz hasta 2 perf. met. "I" (IPN, UPN), viguetas, vig. prem.|102592,54
+251|ESTRUCT. MET.|Armado y colocación de correas hasta 4 m altura x m2, incluye amurado, antióxido y soldaduras neces. x m2|27480,14
+252|ESTRUCT. MET.|Colocación y atornillado de chapas sin apretada lateral x m2|20152,11
+253|ESTRUCT. MET.|Apretada material 0,15x0,25 de alto coloc. mamp. con terminación rústico fratazado y babeta material x ml|36640,19
+254|ESTRUCT. MET.|Coloc. de canaleta común interior o limahoya x ml|26247,08
+255|ESTRUCT. MET.|Coloc. de canaleta común exterior con grampas x ml|20342,63
+256|ESTRUCT. MET.|Cenefa zinguería de terminac. perimetral sobre cubierta x ml|25648,13
+257|ESTRUCT. MET.|Cenefa zinguería de terminación perimetral, remate y cierre lateral de terminación hasta cielorraso x ml|37373,00
+258|CARPINTERÍAS|Colocar puerta hasta 2 m2 con mochetas terminación c/ rústico fratazado|139898,91
+259|CARPINTERÍAS|Colocar ventana chapa o madera hasta 2 m2 con mochetas terminac. c/ rústico fratazado|149891,69
+260|CARPINTERÍAS|Dintel H° precio x ml|54793,74
+261|CARPINTERÍAS|Armado y colocación de alféizar (terminac. sup. del antepecho) H° A° u otro material, granit., mármol, etc. hasta 1,2x0,3 m|98628,73
+262|CARPINTERÍAS|Retiro de carpintería puertas/ventanas hasta 2 m2 con marco|49314,37
+263|CARPINTERÍAS|Retiro de carpintería liviana tipo vaivén|37181,47
+264|CARPINTERÍAS|Colocación de carpintería liviana tipo vaivén|117415,16
+265|CARPINTERÍAS|Arreglo de marcos, jambas ptas./vent. chapa, reemplazo hasta 0,70, soldado y colocación x jamba|127567,40
+266|CARPINTERÍAS|Arreglo de jambas ptas. chapa, reparaciones menores, coloc. de visagras, soldaduras x hoja|83273,16
+267|CARPINTERÍAS|Arreglo de jambas ventanas chapa, reparaciones menores, coloc. de visagras, soldaduras x hoja|83273,16
+268|CARPINTERÍAS|Retiro de carpintería puertas/ventanas tipo cajón, marco metálico o madera hasta 2 m2 x unidad|74362,94
+269|CARPINTERÍAS|Mochetas en jambas, dintel o alféizar (terminac. sup. del antepecho) por ml en material rústico (vano p/ carp. aluminio)|27302,68
+270|CARPINTERÍAS|Retiro de carpintería puertas/ventanas hasta 7,5 m2 con marco|82582,00
+271|CARPINTERÍAS|Colocar puerta en tabiquería Durlock|133237,06
+272|CARPINTERÍAS|Colocar ventana hasta 2 m2 en tabiquería Durlock|106589,65
+273|CARPINTERÍAS|Colocar puerta en tabiquería Durlock con estructura de refuerzo en caño estructural|158219,01
+274|CARPINTERÍAS|Colocar ventana hasta 2 m2 en tabiquería Durlock con refuerzos en caño estructural|149891,69
+275|CARPINTERÍAS|Colocar ventana aluminio hasta 2 m2 en vano terminado, solo coloc. (sin arreg. en mochet., dintel, jamba ni antepecho)|73580,17
+276|CARPINTERÍAS|Colocar ventana aluminio hasta 2 m2 (solo colocación con tacos y espuma o silicona sobre vano terminado)|116582,43
+277|CARPINTERÍAS|Colocar puerta aluminio hasta 2 m2 (solo colocación con tacos y espuma o silicona sobre vano terminado)|99927,80
+278|CARPINTERÍAS|Colocar puerta vidriera aluminio corrediza hasta 4 m2, calado para embutir en piso y terminaciones en jambas sin solia|213699,31
+279|CARPINTERÍAS|Ajuste de hojas sobre marco colocado, puerta o ventana hasta 2 m2|125242,84
+280|CARPINTERÍAS|Coloc. puerta vid. templado o similar espesor 8-10 mm, freno hidráulico externo (en parte sup. puerta)|219174,97
+281|ELECTRICIDAD|Boca elect. embut. menor a 5 bocas en una misma dependenc. y hasta 4 ml (a mayor long. otra boca o valor proporcional a la dist.)|51467,45
+282|ELECTRICIDAD|Boca eléctrica embutida hasta 7 bocas en una misma dependencia|39460,72
+283|ELECTRICIDAD|Boca eléctrica embutida que supere 7 bocas en una misma dependencia|34818,28
+284|ELECTRICIDAD|Boca eléctrica cañería y soportería aérea hasta 4 ml|37419,77
+285|ELECTRICIDAD|Boca eléctrica cañería y soportería aérea solo cañería hasta 4 ml|21979,84
+286|ELECTRICIDAD|Boca eléctrica embutida solo cañería sin cableado hasta 4 ml|36027,22
+287|ELECTRICIDAD|Boca eléctrica embutida solo cableado o aérea por boca hasta 4 ml|15440,24
+288|ELECTRICIDAD|Trabajo electricidad mínimo|34932,56
+289|ELECTRICIDAD|Tomacorrientes, llaves, etc. reposición|18709,89
+290|ELECTRICIDAD|Coloc. o recambio luminarias, dicroicas, focos, etc.|8107,62
+291|ELECTRICIDAD|Coloc. de cablecanal o caño PVC aéreo + tacos o gramp. atorn. hasta 19x20 mm (ccan) / 25 mm o 1" (cañ. PVC) x ml sin cabl.|2997,83
+292|ELECTRICIDAD|Coloc. de cablecanal autoadhesivo + tacos y tornillos para refuerzo fijación hasta 50x30 x ml sin cableado|4577,99
+293|ELECTRICIDAD|Conexionado solo: tablero domiciliario monofásico, disyuntor y dos circuitos, sin coloc. jabalina|51467,45
+294|ELECTRICIDAD|Colocación, armado y conexionado tablero domiciliario monofásico (embutido), disyuntor y dos circuitos, sin jabalina|118382,15
+295|ELECTRICIDAD|Colocación, armado y conexionado tablero domiciliario monofásico (aéreo), disyuntor y dos circuitos, sin jabalina|78921,44
+296|ELECTRICIDAD|Colocación jabalina 5/8 x 1,5 m, cañería embutida y cableado tierra hasta 1,5 ml|55815,25
+297|ELECTRICIDAD|Acometida monofásica, col. caja medidor, caño 1 1/4" cableado hasta la pipeta exterior, calzado sin amurar|216510,23
+298|ELECTRICIDAD|Acometida monofásica interna, solo recableado hasta la pipeta exterior y conexión en tablero ppal.|143797,08
+299|ELECTRICIDAD|Coloc. y conexionado apliq., carteler. intern. o elem. similares de ilum. livianos, no incluye i. elect., x unid. y hasta 2,5 m de alt.|56129,66
+300|ELECTRICIDAD|Coloc. vent. de techo, extractores, etc.|66604,59
+301|ELECTRICIDAD|Colocación de campana extractora con pase de muro o cubierta, más toma eléctrica y terminaciones|143797,08
+302|ELECTRICIDAD|Inst. de portero eléct. frente y un auricular embutido sin cerrad. eléctrica, cableado y alimentac. s/ trafo indep.|153383,56
+303|ELECTRICIDAD|Coloc. de portero eléctrico un auricular embutido con cerradura eléctrica|220488,86
+304|ELECTRICIDAD|Coloc. de portero eléctrico adicional por auricular emb. sin cerradura eléctrica, valor boca eléctrica o distancia, pases, etc.|59436,13
+305|ELECTRICIDAD|Pases de muros 0,15 espesor y hasta 12 mm diámetro de broca x unidad|1998,56
+306|ELECTRICIDAD|Pases de muros 0,30 espesor y hasta 12 mm diámetro de broca x unidad|3664,02
+307|ELECTRICIDAD|Pases de muros 0,15 espesor desde 15 mm hasta 40 mm diámetro de broca x unidad|4996,39
+308|ELECTRICIDAD|Pases de muros 0,30 espesor desde 15 mm hasta 40 mm diámetro de broca x unidad|7328,04
+309|ELECTRICIDAD|Pases de muros 0,15 espesor desde 40 mm hasta 65 mm diámetro de broca x unidad|6661,85
+310|ELECTRICIDAD|Pases de muros 0,30 espesor desde 40 mm hasta 65 mm diámetro de broca x unidad|8327,32
+311|ELECTRICIDAD|Pases de columnas o vigas 0,15 espesor hasta 40 mm diámetro de broca x unidad|7994,22
+312|ELECTRICIDAD|Pases de columnas o vigas 0,30 espesor y hasta 40 mm diámetro de broca x unidad|16654,63
+313|ELECTRICIDAD|Ejecuc. de trab. espec. x unid.: coloc. de bomb. de agua, motores elect., purificadores en piscinas, etc. (hasta 1 HP)|84081,51
+314|ELECTRICIDAD|Flotante elect. inst. o reemplazo, solo conexionado en TK PB reserva|12680,67
+315|ELECTRICIDAD|Flotante elect. instal. o reemplazo, solo conexionado en TK elevado hasta 2 niveles de alt. (agreg. may. valor en accesos difíciles)|31701,69
+316|ELECTRICIDAD|Instalación subterránea x ml solo cableado, cavado y tapado s/ contrapiso ni albañilería|8779,70
+317|ELECTRICIDAD|Colocac. de bandejas portacab. eléctricas hasta 150 mm ancho, sin cableado, por ml (cableado por circ. o bocas aéreas)|5330,53
+318|ELECTRICIDAD|Armado y conexionado tablero eléctrico monofásico de fuerza, protección, disyuntor, contactor, pta. tierra y relé térmico|288475,82
+319|ELECTRICIDAD|Armado y conexionado tab. elect. trif. de fuerza, protecc., disyuntor, contactor, pta. tierra, relé térmico y maniobra|489154,65
+320|ELECTRICIDAD|Coloc. de aire acond. ventana hasta 4000 frig. y hasta 2,7 m de altura, terminac. con rústico fratazado, sin inst. elect.|250357,85
+321|ELECTRICIDAD|Coloc. de aire acond. split hasta 4000 frig. y hasta 4 m de altura, sin inst. electr.|236449,08
+322|ELECTRICIDAD|Retiro de aire acond. ventana (según tamaño y altura de ubicación, y sin cerrar hueco)|97361,39
+323|ELECTRICIDAD|Colocación soportería amurado LCD, cableado y conexionado|81076,17
+324|ELECTRICIDAD|Coloc. derivadores caja embutida video x unidad|16248,53
+325|SANITARIOS|Construcción de cámara de insp. 60x60 mampostería, cavado, c/ tapa H° premoldeada + 1 cojinete de paso|318769,67
+326|SANITARIOS|Coloc. de cámara de insp. H° premoldeado 60x60 c/ tapa H° + 1 cojinete de paso|149891,69
+327|SANITARIOS|Colocación cámara de insp. 60x60 PVC|91600,48
+328|SANITARIOS|Coloc. de caños Ø100/110 en tierra c/ cañero de hormigón para descarga pluvial o sanit. x ml|21770,68
+329|SANITARIOS|Coloc. de caños Ø100/110 PVC en tierra s/ cañero para descarga pluvial o sanit. x m lin.|15221,39
+330|SANITARIOS|Coloc. de caños Ø100/110 PVC horiz./vertical, bajada pluvial, sanit., ventilac., engrampada en muro x m lin. hasta 2 m de altura|12806,28
+331|SANITARIOS|Coloc. de caños Ø100/110 PVC vertical, bajada pluvial, sanit., ventilac., engrampada en muro x m lin. que supere 3 m de altura|29713,85
+332|SANITARIOS|Coloc. de caños Ø100/110 PVC embutido en muros 0,15/0,30, incluye calado x m lineal, calzado con material calcáreo sin tapado|25662,35
+333|SANITARIOS|Coloc. de caños Ø60 PVC embutido en muros 0,15/0,30, incluye calado x m lineal, calzado con material calcáreo sin tapado|10505,41
+334|SANITARIOS|Coloc. de caños Ø40 PVC embutido en muros 0,15/0,30, incluye calado x m lineal, calzado con material calcáreo sin tapado|7232,12
+335|SANITARIOS|Coloc. de codos, cuplas, ramal "Y" PVC Ø40/60 (solo colocación sin calado, sumar calado de ser necesario)|1256,20
+336|SANITARIOS|Armado y conexión descarga pileta de cocina doble|39480,54
+337|SANITARIOS|Cocina global cañería agua fría o caliente c/u|251239,79
+338|SANITARIOS|Baño básico global completo, armado y coloc. s/ calado: pil. de pat., descarg. inod., bidet, lavat., bañera, siempre interior del baño|471797,90
+339|SANITARIOS|Baño básico sanit.: coloc. codo con base p/ inodoro (no incluye calado y revestimientos)|18497,96
+340|SANITARIOS|Baño/cocina/lavadero básico sanit.: coloc. de codos en caños de Ø40/50/60 a 90° o 45° (no incluye calado ni revestimientos)|7648,20
+341|SANITARIOS|Baño/coc./lavadero: coloc. pileta de patio (no incluye calado y revestimientos)|17786,50
+342|SANITARIOS|Grasera, boca de desag. abier., boca de acceso fabric. "in situ" en mampost., H°, etc. 0,20x0,2 a 0,30x0,30 o tamaño similar|32015,70
+343|SANITARIOS|Coloc. de caños Ø100/80/60 en pases de muros 0,15 para bajada pluv., sanit., vent. x un. PVC o zinc|16007,85
+344|SANITARIOS|Coloc. de caños Ø100/80/60 en pases de muros 0,30 para bajada pluv., sanit., vent. x un. PVC o zinc|29169,86
+345|SANITARIOS|Coloc. de caños Ø100/80/60 en pases de cubierta chapa para bajada pluv., sanit., vent. x un. PVC o zinc|24189,64
+346|SANITARIOS|Coloc. de caños Ø100/80/60 en pases de cubierta losa para bajada pluv., sanit., vent. x un. PVC o zinc|55138,15
+347|SANITARIOS|Coloc. de codos, tee, boca acceso c/ tapa Ø100/110 PVC bajada pluvial o sanit. x un. PVC|13517,74
+348|SANITARIOS|Coloc. de codos, tee, boca acceso c/ tapa Ø100/110 PVC horizont. pluvial o sanit. x un. PVC (sumar calado y revest.)|14940,66
+349|SANITARIOS|Baño cañería global agua fría o caliente, solo interior, calado y coloc. x c/u, polipropileno (rosca o fusión)|404398,20
+350|SANITARIOS|Coloc. de caños PPP o mang. 1/2" a 1", cav. en tierra hasta 20 cm y tapado, sin coloc. de protecc. rígida (ladrill., H°, etc.) x m lin.|8893,25
+351|SANITARIOS|Coloc. de caños PPP o manguera 1/2" a 1" instalación aérea, fijaciones con grampas en muros, techos, etc. x m lineal|7907,88
+352|SANITARIOS|Calado muro x ml, colocación caños de Ø1/2", 3/4", 1", solo amurado de sostenimiento sin revoque|25611,89
+353|SANITARIOS|Calado contrapiso y coloc. cañería piso básico Ø110/100/60/40, calzado y pendiente s/ contrapiso ni revestimiento x m lineal|83575,63
+354|SANITARIOS|Coloc. de codos, cuplas, unión rápida, doble, llave esférica, etc., en PPP, accesorios en gral. en caños de Ø1/2", 3/4", 1"|10671,90
+355|SANITARIOS|Colocación transferencia ducha, calado, conexión, nivelado, amurado, sin coloc. cañería ducha, codos, etc.|105143,53
+356|SANITARIOS|Colocar bidet + armado de grifería + conexión flexibles (2)|109920,58
+357|SANITARIOS|Bidet armado grifería|13417,48
+358|SANITARIOS|Colocación de flexibles lavatorio, bidet, inodoro c/u|9160,05
+359|SANITARIOS|Inodoro colocar + armado y fijación mochila + flexible (1)|130327,02
+360|SANITARIOS|Inodoro armado mecanismo interno mochila|36640,19
+361|SANITARIOS|Inodoro colocar mochila, fijar en muro|24052,54
+362|SANITARIOS|Inodoro, bidet colocación solo|60474,25
+363|SANITARIOS|Lavatorio coloc. con armado de grifería, no incluye calado ni cañería para conex. a pileta de patio|54960,29
+364|SANITARIOS|Lavatorio colocación solo|39486,03
+365|SANITARIOS|Colocación de bañera común|320156,88
+366|SANITARIOS|Colocación de bañera con hidro + incluye inst. elect. para bomba|501383,24
+367|SANITARIOS|Colocación de receptáculo 1x1 m con conexión a pileta de patio y terminaciones|176412,62
+368|SANITARIOS|Retiro de cualquier art. sanit. (inod., bidet, lavat., vanitory, etc.)|32497,06
+369|SANITARIOS|Coloc. de vanitory melamina atornillado sin ménsulas en baño, con conex. de sifón y arm. de grif. (sin rot. de muros ni pisos)|89831,16
+370|SANITARIOS|Coloc. de vanitory o similar (mesada con ménsulas) en baño con conex. de sifón y arm. de grifería (sin calado de muros ni pisos)|195651,51
+371|SANITARIOS|Coloc. de grifería sobremesada, cocina, lavadero, vanitory, etc., conexión de flexibles|32015,70
+372|SANITARIOS|Coloc. de grifería en pared, cocina, lavadero, vanitory, etc., sin roturas de muro o completar instal. sanit., solo colocac.|14229,20
+373|SANITARIOS|Coloc. de mesada de apoyo con méns. o en baño, cocina, lavadero x m2|192094,21
+374|SANITARIOS|Coloc. de acces. toall., perch., jabon., etc. superficiales c/u (con tacos Fisher y autoadhes., sin calar o romper revest.)|5335,95
+375|SANITARIOS|Coloc. de acces. toall., perch., jabon., etc. embutidos c/u|14229,20
+376|SANITARIOS|Colocación de mesada cocina granito hasta 1,6 ml x 0,6 m con conex. de descarga y armado de grifería|391303,02
+377|SANITARIOS|Coloc. de pileta lav. H° A° + ménsulas y descarga, no incluye calado ni coloc. de cañerías|78260,60
+378|SANITARIOS|Coloc. de pil. lav. plást. liviana + coloc. de ménsul. + descarga, no incluye calado ni coloc. de cañería|42687,60
+379|SANITARIOS|Reemplazo o colocac. de sifón simple en bajo mesada coc., vanitorios o lavad., solo pases en muebles, bandeja o fondo|16007,85
+380|SANITARIOS|Reemplazo o colocac. de sifón doble en bajo mesada coc., sin roturas de muros o pisos, solo pases en muebl. bajo mesad.|17786,50
+381|SANITARIOS|Retiro de grifería sobremesada, cocina, lavadero, vanitory, etc.|13388,79
+382|SANITARIOS|Reparación monocomando pileta cocina/lavatorio, reemplazo de cartucho monocomando, o-rings y limpieza|35047,84
+383|SANITARIOS|Coloc. de TK PVC de agua en vivienda hasta 1000 l, armad. base H° A° + muro mampost., conex. compl., acomet. y bajad. solo de TK|853752,05
+384|SANITARIOS|Coloc. de TK PVC de agua en vivienda hasta 1000 l sobre base exist., conex. compl. de cañ. acom. y bajad. solo del TK|249011,01
+385|SANITARIOS|Coloc. de mingitorio sin cañerías de descarga para escurrimiento, solo flexible agua fría|46244,90
+386|DEMOLICIÓN|Picar revoque x m2|14656,08
+387|DEMOLICIÓN|Demoler muro 0,15 x m2|31828,41
+388|DEMOLICIÓN|Demoler muro 0,30 x m2|47897,12
+389|DEMOLICIÓN|Rotura de contrapiso (hasta 7 cm espesor) precio x m2|11079,99
+390|DEMOLICIÓN|Pases en cimientos para cañerías (0,40 de espesor)|23083,32
+391|DEMOLICIÓN|Rotura y limpieza de piso existente (solo revestimiento, sin contrapiso)|6595,23
+392|DEMOLICIÓN|Calado de muro x m3|1080885,66
+393|DEMOLICIÓN|Calado de muro x ml hasta 0,15x0,05 para instalaciones, amurados, etc.|8793,65
+394|DEMOLICIÓN|Calado de muro x ml hasta 0,05x0,05 para instalaciones, amurado chapa techo, etc.|4396,82
+395|DEMOLICIÓN|Demol. tabique 0,10 espesor Durlock hasta 2,7 alt. sin ret. de escomb. fuera de obra|15022,48
+396|DEMOLICIÓN|Demoler cielorrasos hasta 2,7 altura yeso, Durlock, etc. sin retiro de escombros fuera de obra x m2|12824,07
+397|DEMOLICIÓN|Demol. cielorr. más de 2,7 alt. (trab. c/ andam. o escal. larg.) yeso, Durlock, etc. sin ret. de escomb. fuera de obra x m2|16488,09
+398|DEMOLICIÓN|Demol. cielorr. más de 2,7 alt. (trab. c/ andam. o escal. larg.) telgopor sin ret. de escomb. fuera de obra x m2|5202,91
+399|DEMOLICIÓN|Retiro de cubiertas de chapas desarmado, en estructura metálica, atornilladas, cubiertas hasta 5 m altura x m2|7172,57
+400|DEMOLICIÓN|Retiro de cubiertas de chapas desarmado, en estructura madera, clavadas, cubiertas hasta 5 m altura x m2|17587,29
+401|DEMOLICIÓN|Retiro de tejas en cubierta hormigón x m2|3490,65
+402|DEMOLICIÓN|Retiro de rejas en ventanas x m2 de sup. en planta baja x unid. sin terminac. albañilería|8060,84
+403|DEMOLICIÓN|Retiro de rejas en ventanas x m2 de sup. y planta alta o altura hasta 5 m x unid.|22716,92
+404|DEMOLICIÓN|Retiro de membrana asfáltica (Lamiplas), despegar y limpieza en cubiertas H° x m2|5259,88
+405|TAREAS AUX. MOV. SUELO|Limpieza de terreno m2|916,00
+406|TAREAS AUX. MOV. SUELO|Desmonte (sacar tierra en volumen para nivelar) x m3|91966,88
+407|TAREAS AUX. MOV. SUELO|Rellenos y compactación tierra, escombro, base estabilizada x m3|324265,70
+408|TAREAS AUX. MOV. SUELO|Limpieza de obra, carga contenedor x unidad|128973,48
+409|TAREAS AUX. MOV. SUELO|Excav. para submuración en cimientos + tablestacado, refuerzos, etc. x m3|238161,25
+410|TAREAS AUX. MOV. SUELO|Excav. en tierra (para cim., coloc. de cañer., muertos de anclaje), excav. en gral. hasta 1,5 m de profund. x m3|8750,53
+411|TAREAS AUX. MOV. SUELO|Acarreo de áridos, arena, ripio, etc. x m3 y más de 10 m de transporte (ej. introducir áridos desde vereda al int. de obra)|14839,28
+412|TAREAS AUX. MOV. SUELO|Retiro de setos, telas alambradas, postes hormigón, incluye cavado, limpieza, etc., sin retiro de material x ml|8610,45
+413|TAREAS AUX.|Fletes, transporte y acarreo mínimo por viaje (ej. traer mat. desde punto de venta a la obra: cemento, bols. arena, etc.)|51662,67
+414|TAREAS AUX.|Trabajos en altura, cualquiera más de 3,7 alt. o que necesite trab. c/ andam. o escal. largas, mínimo monto|117248,61
+415|TAREAS AUX.|Limp. de obra trab. menores, retiro de escomb. embolsados hasta 3 bultos (mayor cant.: empresa dedicada a ese transporte)|40304,21
+416|TAREAS AUX.|Coloc. puerta gas o similar, enmarcados metal. o madera, livianos, amurados, de superficies menor a 1 m2|45363,19
+417|TAREAS AUX.|Coloc. puertas, enmarcados metal/madera, livianos, amurados, de superficies menor a 1 m2, coloc. en altura|51843,64

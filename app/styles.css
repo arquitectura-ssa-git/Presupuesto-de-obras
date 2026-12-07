@@ -175,3 +175,6 @@ tr.click:hover td{background:var(--soft)}
 input:disabled,select:disabled,textarea:disabled{background:var(--soft);color:inherit;border-color:transparent;cursor:not-allowed;opacity:1}
 /* Los documentos imprimibles siempre en claro, aunque la app esté en modo oscuro */
 .doc{color-scheme:light;--bg:#fff;--ink:#111;--mute:#5d636a;--rule:#dcdfe2;--soft:#f4f5f6;--input:#fff;--plan:#3c4650;--ok:#1f6f4a;--warn:#a15c00;--bad:#b3261e;--brick:#b4441f;--brick-soft:#f8e6de}
+.nav a .badge{display:inline-block;margin-left:6px;min-width:1.6em;padding:0 6px;border-radius:20px;background:var(--bad);color:#fff;font-size:12px;font-weight:700;text-align:center;vertical-align:1px}
+.panel.pend{border-left:4px solid var(--warn);margin-bottom:16px}
+.tools button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
