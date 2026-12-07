@@ -731,6 +731,83 @@ docs.compras = o => { const L = compras(o);
   <table><thead><tr><th>Entregar en obra antes del</th><th>Insumo</th><th class="n">Cantidad</th><th>U.</th><th class="n">Envases</th><th class="n">Costo estimado</th><th>Estado</th></tr></thead><tbody>
   ${L.map(x => `<tr><td>${fDate(x.comprarAntes)}</td><td>${esc(x.ins.desc)}</td><td class="n">${qty(x.q)}</td><td>${esc(x.ins.u)}</td><td class="n">${x.pres > 1 ? `${x.envases} × ${qty(x.pres)}` : ''}</td><td class="n">${money(x.costo)}</td><td>${esc(x.estado)}</td></tr>`).join('')}
   <tr class="tot"><td colspan="5">Total estimado sin IVA</td><td class="n">${money(sum(L.map(x => x.costo)))}</td><td></td></tr></tbody></table>`; };
+/* ---------- Exportar a Excel (.xlsx mínimo, sin librerías) ---------- */
+const XLSX_ST = {b:1, n:2, nb:3, h:4, in:5, w:6, t:7, q:8}; // estilos definidos en xlsxStyles
+const xlsxStyles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<numFmts count="2"><numFmt numFmtId="164" formatCode="#,##0.00"/><numFmt numFmtId="165" formatCode="#,##0.###"/></numFmts>
+<fonts count="3"><font><sz val="10"/><name val="Arial"/></font><font><b/><sz val="10"/><name val="Arial"/></font><font><b/><sz val="14"/><name val="Arial"/></font></fonts>
+<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE9EBED"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFF6D5"/></patternFill></fill></fills>
+<borders count="2"><border/><border><left style="thin"><color rgb="FFBBBBBB"/></left><right style="thin"><color rgb="FFBBBBBB"/></right><top style="thin"><color rgb="FFBBBBBB"/></top><bottom style="thin"><color rgb="FFBBBBBB"/></bottom></border></borders>
+<cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="9"><xf/>
+<xf fontId="1" applyFont="1"/>
+<xf numFmtId="164" borderId="1" applyNumberFormat="1" applyBorder="1"/>
+<xf numFmtId="164" fontId="1" fillId="2" borderId="1" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>
+<xf fontId="1" fillId="2" borderId="1" applyFont="1" applyFill="1" applyBorder="1"><alignment wrapText="1" vertical="center"/></xf>
+<xf numFmtId="164" fillId="3" borderId="1" applyNumberFormat="1" applyFill="1" applyBorder="1"/>
+<xf borderId="1" applyBorder="1"><alignment wrapText="1" vertical="top"/></xf>
+<xf fontId="2" applyFont="1"/>
+<xf numFmtId="165" borderId="1" applyNumberFormat="1" applyBorder="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+const xEsc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const colL = i => { let s = ''; i++; while (i) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = (i - m - 1) / 26; } return s; };
+function xlsxSheet(rows, widths, merges = []) {
+  const body = rows.map((r, ri) => `<row r="${ri + 1}">${(r || []).map((c, ci) => { if (c == null || c === '') return ''; const x = typeof c === 'object' ? c : {v:c};
+    const ref = colL(ci) + (ri + 1), s = x.s ? ` s="${XLSX_ST[x.s]}"` : '';
+    if (x.f) return `<c r="${ref}"${s}><f>${xEsc(x.f)}</f></c>`;
+    if (x.v == null || x.v === '') return s ? `<c r="${ref}"${s}/>` : '';
+    return typeof x.v === 'number' ? `<c r="${ref}"${s}><v>${x.v}</v></c>` : `<c r="${ref}"${s} t="inlineStr"><is><t xml:space="preserve">${xEsc(x.v)}</t></is></c>`; }).join('')}</row>`).join('');
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols>${widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${body}</sheetData>${merges.length ? `<mergeCells count="${merges.length}">${merges.map(m => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>` : ''}<pageSetup paperSize="9" orientation="portrait"/></worksheet>`;
+}
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = t[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }; })();
+function zipStore(files) { // ZIP sin compresión
+  const enc = new TextEncoder(), parts = [], cen = []; let off = 0;
+  for (const [name, txt] of files) { const n = enc.encode(name), d = enc.encode(txt), crc = CRC(d);
+    const h = new DataView(new ArrayBuffer(30)); h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint32(14, crc, true); h.setUint32(18, d.length, true); h.setUint32(22, d.length, true); h.setUint16(26, n.length, true);
+    parts.push(new Uint8Array(h.buffer), n, d);
+    const c = new DataView(new ArrayBuffer(46)); c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint32(16, crc, true); c.setUint32(20, d.length, true); c.setUint32(24, d.length, true); c.setUint16(28, n.length, true); c.setUint32(42, off, true);
+    cen.push(new Uint8Array(c.buffer), n); off += 30 + n.length + d.length; }
+  const cs = cen.reduce((a, b) => a + b.length, 0), e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, cs, true); e.setUint32(16, off, true);
+  return new Blob([...parts, ...cen, new Uint8Array(e.buffer)], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+function descargarXlsx(nombre, hoja, rows, widths, merges) {
+  const blob = zipStore([
+    ['[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'],
+    ['_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+    ['xl/workbook.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${xEsc(hoja.slice(0, 31))}" sheetId="1" r:id="rId1"/></sheets></workbook>`],
+    ['xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
+    ['xl/styles.xml', xlsxStyles],
+    ['xl/worksheets/sheet1.xml', xlsxSheet(rows, widths, merges)]]);
+  try { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nombre; document.body.appendChild(a); a.click(); a.remove(); toast(`Descargado ${nombre}`); }
+  catch (err) { toast('La descarga no está disponible en esta vista previa.'); }
+  return blob;
+}
+const fx = s => ({v:s});
+// Pedido de cotización a contratistas: celdas amarillas para completar, parciales y total con fórmulas
+const xlsx = {};
+xlsx.pliego = o => { const cfg = S.ui.pliego || {rubros:o.rubros.map(r => r.cod)}, rs = o.rubros.filter(r => cfg.rubros.includes(r.cod));
+  const R = [[{v:'Pedido de cotización', s:'t'}], ['Obra', `${o.nombre} (${o.ubicacion})`], ['Rubros', rs.map(r => r.nombre).join(', ')], ['Presentar antes del', fDate(cfg.cierre)], ['Plazo de obra estimado', plazoTxt({plazoDias:cfg.plazo, plazoU:cfg.plazoU})],
+    ['Completar las celdas amarillas con precios unitarios sin IVA. Las cantidades son de referencia: verificarlas sobre planos.'], [],
+    ['N°', 'Ítem', 'U.', 'Cantidad', 'P.U. material', 'P.U. mano de obra', 'P.U. total', 'Parcial'].map(v => ({v, s:'h'}))];
+  const parc = [];
+  for (const r of rs) { R.push([{v:r.cod, s:'b'}, {v:r.nombre, s:'b'}]);
+    for (const i of o.items.filter(x => x.rubro === r.cod)) { const n = R.length + 1; parc.push(`H${n}`);
+      R.push([{v:i.cod, s:'w'}, {v:i.desc, s:'w'}, {v:i.u, s:'w'}, {v:+(+i.q || 0).toFixed(4), s:'q'}, {s:'in'}, {s:'in'}, {f:`E${n}+F${n}`, s:'n'}, {f:`D${n}*G${n}`, s:'n'}]); } }
+  R.push([null, {v:'Total cotizado sin IVA', s:'b'}, null, null, null, null, null, {f:parc.length ? `SUM(${parc.join(',')})` : '0', s:'nb'}], [],
+    [{v:'Condiciones', s:'b'}], ['Precios unitarios sin IVA, discriminando materiales y mano de obra. Mantenimiento de oferta: 30 días.'], ['Certificación quincenal por avance medido; fondo de reparo del 5 % sobre cada certificado.'], ['Adjuntar constancias de ART, seguro de vida, inscripción IERIC y referencias de obras similares.'], ['Rige el pliego de especificaciones técnicas y condiciones generales que se adjunta.'], [], ['Oferente', ''], ['CUIT', ''], ['Fecha', '']);
+  return descargarXlsx(`Pedido de cotizacion - ${rs.map(r => r.nombre).join(', ').slice(0, 60)}.xlsx`, 'Cotización', R, [8, 52, 7, 11, 15, 15, 15, 17]); };
+// Pedido de materiales al proveedor: sin datos del comitente ni precios estimados
+xlsx.pedido = o => { const prov = S.ui.prov || '', ref = today().replace(/-/g, '').slice(2);
+  const L = compras(o).filter(x => !['Comprado', 'En depósito'].includes(x.estado) && (!prov || o.compras[x.ins.cod]?.proveedor === prov));
+  const R = [[{v:'Pedido de materiales', s:'t'}], ['Referencia', `Pedido N° ${ref}`], ['Proveedor', prov || ''], ['Fecha del pedido', fDate(today())], ['Lugar de entrega', o.ubicacion],
+    ['Indicar precio unitario sin IVA (celdas amarillas), marca, plazo de entrega y condiciones de pago.'], [],
+    ['N°', 'Material', 'Cantidad', 'U.', 'Envases', 'Entregar en obra antes del', 'P.U. cotizado', 'Total', 'Marca / observaciones'].map(v => ({v, s:'h'}))];
+  const t0 = R.length + 1;
+  L.forEach((x, k) => { const n = R.length + 1; R.push([{v:k + 1, s:'w'}, {v:x.ins.desc, s:'w'}, {v:+x.q.toFixed(3), s:'q'}, {v:x.ins.u, s:'w'}, {v:x.pres > 1 ? `${x.envases} × ${qty(x.pres)}` : '', s:'w'}, {v:fDate(x.comprarAntes), s:'w'}, {s:'in'}, {f:`C${n}*G${n}`, s:'n'}, {s:'in'}]); });
+  const t1 = R.length;
+  R.push([null, {v:'Total cotizado sin IVA', s:'b'}, null, null, null, null, null, {f:L.length ? `SUM(H${t0}:H${t1})` : '0', s:'nb'}], [],
+    [{v:'Condiciones', s:'b'}], ['Entrega en obra, en horario a coordinar. Descarga a cargo del proveedor salvo acuerdo.'], ['Se aceptan marcas equivalentes previa consulta.'], ['Facturar a nombre que se indicará al confirmar el pedido.']);
+  return descargarXlsx(`Pedido de materiales ${ref}${prov ? ' - ' + prov : ''}.xlsx`, 'Pedido', R, [6, 46, 11, 7, 12, 16, 15, 16, 26]); };
+
 views.documento = () => {
   const o = O(), d = S.ui.doc || {type:'presupuesto'};
   const html = (docs[d.type] || docs.presupuesto)(o, d.id);
@@ -740,7 +817,7 @@ views.documento = () => {
     <div class="grid-f"><label class="f" style="display:flex;gap:8px;align-items:center;flex-direction:row"><input type="checkbox" data-act="togAnticipo" data-ci="${ci}" ${c.anticipo > 0 ? 'checked' : ''} style="width:20px;height:20px;min-height:0"> Anticipo financiero</label>
     ${c.anticipo > 0 ? `<label class="f">Anticipo (%)${numIn(C('anticipo'), c.anticipo, 'pct')}</label>` : ''}
     <label class="f">Fondo de reparo (%)${numIn(C('fondoReparo'), c.fondoReparo, 'pct')}</label>${plazoIn(C(), c)}</div></div>`; }
-  return `${pre}<div class="docbar no-print"><button class="ghost" data-act="back" type="button">← Volver</button><span class="small mute">Vista de impresión en A4. Si el botón no abre el diálogo, abrí la app desde el repositorio (app/index.html) y usá Ctrl+P.</span><button data-act="print" type="button">Imprimir o guardar PDF</button></div><article class="doc">${html}</article>`;
+  return `${pre}<div class="docbar no-print"><button class="ghost" data-act="back" type="button">← Volver</button><span class="small mute">Vista de impresión en A4. Si el botón no abre el diálogo, abrí la app desde el repositorio (app/index.html) y usá Ctrl+P.</span>${xlsx[d.type] ? '<button class="ghost" data-act="xlsx" type="button">Descargar Excel</button>' : ''}<button data-act="print" type="button">Imprimir o guardar PDF</button></div><article class="doc">${html}</article>`;
 };
 
 /* ---------- Gráfico de curva de inversión ---------- */
@@ -865,6 +942,7 @@ main.addEventListener('click', e => {
   else if (a === 'addJornal') { snapshot(); const n = S.jornales.filter(j => j.cod.startsWith('MOC')).length + 1; S.jornales.push({...MOC, cod:'MOC' + n, desc:'Contratista ' + n + ' (presupuesto global)'}); commit(); }
   else if (a === 'addInsumo') { snapshot(); S.insumos.unshift({cod:'N' + Date.now().toString(36).toUpperCase(), tipo:'Otros', desc:'Nuevo insumo', pres:1, u:'u', pu:0}); S.ui.qIns = ''; commit(); }
   else if (a === 'addIndice') { snapshot(); const l = S.indices[S.indices.length - 1]; const [y, m] = l.mes.split('-').map(Number); const d = new Date(y, m, 1); S.indices.push({mes:`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`, valor:l.valor}); commit(); }
+  else if (a === 'xlsx') { const d = S.ui.doc; xlsx[d.type]?.(o, d.id); }
   else if (a === 'vistaP') { S.ui.vistaP = b.dataset.v; queueRender(); }
   else if (a === 'newAdic') { snapshot(); o.adicionales ||= []; const n = (o.adicionales.at(-1)?.n || 0) + 1; o.adicionales.push({n, fecha:today(), titulo:'', aprobado:null}); addAdicItem(o, n); commit(); toast(`Adicional N° ${String(n).padStart(2, '0')} creado.`); }
   else if (a === 'addAdicItem') { snapshot(); addAdicItem(o, +b.dataset.n); commit(); }
