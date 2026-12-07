@@ -531,15 +531,15 @@ docs.contrato = (o, id) => { const c = o.contratos.find(x => x.id === id); const
     ['Objeto', `EL CONTRATISTA se obliga a ejecutar ${c.tipo === 'MO' ? 'la mano de obra' : 'la provisión de materiales y mano de obra'} de los rubros ${esc(rub)} de la obra ${esc(o.nombre)}, ubicada en ${esc(o.ubicacion)}, conforme a planos, pliego de especificaciones técnicas y el listado de ítems anexo, que forman parte de este contrato.`],
     ['Precio', `El precio total se fija en ${money(m)} (sin IVA), por el sistema de ${esc((c.modalidad || 'unidad de medida').toLowerCase())}: se pagarán las cantidades efectivamente ejecutadas y medidas a los precios unitarios del anexo.`],
     ['Plazo', `El plazo de ejecución es de ${plazoTxt(c)} desde el ${fDate(c.fecha)}, con vencimiento el ${fDate(plazoFin(c))}. Las órdenes de trabajo podrán fijar plazos parciales por frente de obra.`],
-    ['Anticipo', c.anticipo ? `EL COMITENTE abonará un anticipo financiero del ${pct(c.anticipo, 0)} del monto del contrato (${money(c.anticipo * m)}), que se descontará en igual porcentaje de cada certificado hasta su cancelación total.` : 'No se prevé anticipo financiero.'],
+    c.anticipo > 0 && ['Anticipo', `EL COMITENTE abonará un anticipo financiero del ${pct(c.anticipo, 0)} del monto del contrato (${money(c.anticipo * m)}), que se descontará en igual porcentaje de cada certificado hasta su cancelación total.`],
     ['Medición y certificación', `Los trabajos se medirán en forma conjunta entre la dirección técnica y EL CONTRATISTA. ${esc(c.pago || '')} Cada certificado es acumulativo: indica lo ejecutado anteriormente, lo del período y el acumulado, y ningún ítem podrá superar el 100 % de su cantidad sin una orden de ampliación firmada.`],
-    ['Fondo de reparo', `De cada certificado se retendrá el ${pct(c.fondoReparo, 0)} en concepto de fondo de reparo, que se devolverá a la recepción definitiva, sin intereses, deducidos los gastos de reparaciones que correspondan. Podrá sustituirse por póliza de caución.`],
+    c.fondoReparo > 0 && ['Fondo de reparo', `De cada certificado se retendrá el ${pct(c.fondoReparo, 0)} en concepto de fondo de reparo, que se devolverá a la recepción definitiva, sin intereses, deducidos los gastos de reparaciones que correspondan. Podrá sustituirse por póliza de caución.`],
     ['Redeterminación de precios', c.redet?.activa ? `Los precios se actualizarán en cada certificado por la variación del índice de referencia pactado entre el mes base ${esc(c.redet.base)} y el mes del certificado.` : 'Las actualizaciones de mano de obra se aplicarán según las escalas salariales UOCRA vigentes, con el porcentaje que se acuerde en cada certificado.'],
     ['Obligaciones laborales y seguros', 'EL CONTRATISTA es el único empleador de su personal y deberá acreditar el cumplimiento del convenio UOCRA, la inscripción en el IERIC, la cobertura de ART con nómina actualizada, seguro de vida obligatorio y de responsabilidad civil, y el programa de seguridad e higiene de la obra (Ley 19.587 y Decreto 911/96).'],
     ['Recepción', 'Concluidos los trabajos se labrará el acta de recepción provisoria. Transcurrido un plazo de garantía de 180 días sin observaciones, se otorgará la recepción definitiva.'],
     ['Rescisión y jurisdicción', 'El incumplimiento grave de cualquiera de las partes habilitará la rescisión previa intimación fehaciente por 10 días. Para toda cuestión las partes se someten a los tribunales ordinarios de San Miguel de Tucumán.']];
   return rotulo(o, 'Contrato de locación de obra', esc(c.nombre)) + `<h1>Contrato de locación de obra</h1><p class="small" style="color:#a15c00">Modelo de contrato para revisar con su asesor legal antes de firmar.</p>
-  ${cl.map(([t, x], k) => `<p class="clausula"><b>${k + 1}. ${t}.</b> ${x}</p>`).join('')}
+  ${cl.filter(Boolean).map(([t, x], k) => `<p class="clausula"><b>${k + 1}. ${t}.</b> ${x}</p>`).join('')}
   <h2>Anexo: ítems y precios unitarios</h2><table><thead><tr><th>N°</th><th>Ítem</th><th>U.</th><th class="n">Cantidad</th><th class="n">P.U.</th><th class="n">Parcial</th></tr></thead><tbody>
   ${rows.map(r => `<tr><td>${esc(r.it.cod)}</td><td>${esc(r.it.desc)}</td><td>${esc(r.it.u)}</td><td class="n">${qty(r.it.q)}</td><td class="n">${money2(precioContrato(c, r))}</td><td class="n">${money(precioContrato(c, r) * r.it.q)}</td></tr>`).join('')}
   <tr class="tot"><td></td><td colspan="4">Monto del contrato sin IVA</td><td class="n">${money(m)}</td></tr></tbody></table>
@@ -582,7 +582,13 @@ docs.compras = o => { const L = compras(o);
 views.documento = () => {
   const o = O(), d = S.ui.doc || {type:'presupuesto'};
   const html = (docs[d.type] || docs.presupuesto)(o, d.id);
-  return `<div class="docbar no-print"><button class="ghost" data-act="back" type="button">← Volver</button><span class="small mute">Vista de impresión en A4. Si el botón no abre el diálogo, abrí la app desde el repositorio (app/index.html) y usá Ctrl+P.</span><button data-act="print" type="button">Imprimir o guardar PDF</button></div><article class="doc">${html}</article>`;
+  let pre = '';
+  if (d.type === 'contrato') { const ci = o.contratos.findIndex(x => x.id === d.id), c = o.contratos[ci], C = (...k) => P_('contratos', ci, ...k);
+    pre = `<div class="panel soft no-print" style="max-width:900px;margin:0 auto 14px"><h3>Antes de imprimir: condiciones de ${esc(c.contratista)}</h3><p class="small mute">Se pactan con cada contratista. Las cláusulas que dejes en cero no aparecen en el contrato.</p>
+    <div class="grid-f"><label class="f" style="display:flex;gap:8px;align-items:center;flex-direction:row"><input type="checkbox" data-act="togAnticipo" data-ci="${ci}" ${c.anticipo > 0 ? 'checked' : ''} style="width:20px;height:20px;min-height:0"> Anticipo financiero</label>
+    ${c.anticipo > 0 ? `<label class="f">Anticipo (%)${numIn(C('anticipo'), c.anticipo, 'pct')}</label>` : ''}
+    <label class="f">Fondo de reparo (%)${numIn(C('fondoReparo'), c.fondoReparo, 'pct')}</label>${plazoIn(C(), c)}</div></div>`; }
+  return `${pre}<div class="docbar no-print"><button class="ghost" data-act="back" type="button">← Volver</button><span class="small mute">Vista de impresión en A4. Si el botón no abre el diálogo, abrí la app desde el repositorio (app/index.html) y usá Ctrl+P.</span><button data-act="print" type="button">Imprimir o guardar PDF</button></div><article class="doc">${html}</article>`;
 };
 
 /* ---------- Gráfico de curva de inversión ---------- */
@@ -662,6 +668,7 @@ main.addEventListener('change', e => {
   if (a === 'pliegoRubro') { const cf = S.ui.pliego; cf.rubros = el.checked ? [...cf.rubros, el.value] : cf.rubros.filter(x => x !== el.value); return commit(); }
   if (a === 'contratoRubro') { snapshot(); const c = o.contratos.find(x => x.id === S.ui.contrato) || o.contratos[0]; c.rubros = el.checked ? [...c.rubros, el.value] : c.rubros.filter(x => x !== el.value); return commit(); }
   if (a === 'periodo') { snapshot(); cambiarPeriodo(o, el.value); toast(`Plan pasado a ${pL(o).pl}.`); return commit(); }
+  if (a === 'togAnticipo') { snapshot(); const c = o.contratos[+el.dataset.ci]; if (el.checked) c.anticipo = c.anticipoPrev || 0.1; else { c.anticipoPrev = c.anticipo; c.anticipo = 0; } return commit(); }
   if (a === 'selC') { S.ui.selC = el.checked ? [...S.ui.selC, el.value] : S.ui.selC.filter(c => c !== el.value); return queueRender(); }
   if (a === 'selGrupo') { const cods = compras(o).filter(x => String(x.semana) === el.dataset.w).map(x => x.ins.cod); S.ui.selC = el.checked ? [...new Set([...S.ui.selC, ...cods])] : S.ui.selC.filter(c => !cods.includes(c)); return queueRender(); }
   if (el.id === 'selProv') { S.ui.prov = el.value; return; }
