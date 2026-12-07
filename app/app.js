@@ -242,6 +242,14 @@ function alertas(o = O()) {
     if (x.cert.subtotalHoja != null && Math.abs(x.subtotal - x.cert.subtotalHoja) > 1)
       out.push(['bad', `Certificado N° ${String(x.cert.n).padStart(2, '0')}: la planilla original certificó ${money(x.cert.subtotalHoja)} y la medición encadenada da ${money(x.subtotal)} (diferencia ${money(x.cert.subtotalHoja - x.subtotal)}).`]);
   }
+  if (!o.bloqueo && o.certificados.length) out.push(['warn', 'La obra ya tiene certificados y el presupuesto no está bloqueado: un cambio en insumos o análisis cambia los precios. Bloquealo en Cómputo y presupuesto.']);
+  const pend = (o.adicionales || []).filter(a => !a.aprobado);
+  if (pend.length) out.push(['warn', `Adicional${pend.length > 1 ? 'es' : ''} sin aprobar: ${pend.map(a => 'N° ' + String(a.n).padStart(2, '0')).join(', ')}. Sus precios siguen cambiando hasta aprobarlos.`]);
+  const bajos = clienteFilas(o, P).flatMap(g => g.ls).filter(l => l.parcC > 0 && (l.parcC - l.costo) / l.parcC < 0.05);
+  const K = o.indCliente || {}, sinInd = (K.general ?? 1) === 1 && !Object.keys(K.rubros || {}).length && !Object.keys(K.items || {}).length;
+  if (sinInd) out.push(['warn', 'No hay índice de ajuste al comitente cargado: se certifica a precio de costo. Cargalo en Cómputo y presupuesto, vista Al comitente.']);
+  else if (bajos.length) out.push(['warn', `${bajos.length} ítem${bajos.length > 1 ? 's' : ''} con margen al comitente menor al 5 % (${bajos.slice(0, 5).map(l => l.r.it.cod).join(', ')}${bajos.length > 5 ? '…' : ''}). Revisá los índices en Cómputo y presupuesto, vista Al comitente.`]);
+  for (const c of o.contratos) { const b = sum(contratoRows(o, c, P).map(r => precioBase(c, r) * (r.it.q || 0))), m = montoContrato(o, c, P); if (b && m > b * 1.0001) out.push(['warn', `${c.nombre}: el contrato supera al presupuesto en ${money(m - b)} (${pct(m / b - 1, 1)}).`]); }
   const ext = o.items.filter(i => i.nota);
   if (ext.length) out.push(['warn', `Ítems ${ext.map(i => i.cod).join(' y ')}: la planilla los reinició a 0 % y los volvió a certificar. Se modelaron como ampliación de cómputo; confirmá que no sea un doble pago.`]);
   return out;
@@ -266,6 +274,9 @@ views.inicio = () => {
   const contratado = sum(o.contratos.map(c => montoContrato(o, c, P)));
   const gastoReal = sum(Object.values(o.gastos).map(g => (g.mat || 0) + (g.mo || 0)));
   const al = alertas(o);
+  const G = clienteFilas(o, P), venta = sum(G.map(g => g.total)), costo = sum(G.map(g => g.costo));
+  const gens = (o.generales || []).map(g => generalCalc(o, g)), certCli = sum(gens.map(x => x.totalCliente)), costoCert = sum(gens.map(x => x.costo));
+  const pend = P.adic.filter(x => !x.a.aprobado);
   return head(esc(o.nombre), `${esc(o.ubicacion)}${o.sup ? ` · ${qty(o.sup)} m²` : ''} · inicio ${fDate(o.inicio)} · ${o.semanas} ${pL(o).pl}`,
     `<button data-doc="presupuesto">Imprimir presupuesto</button><button class="ghost" data-doc="plan">Imprimir plan y curva</button>`) +
   `<div class="figs">
@@ -274,6 +285,13 @@ views.inicio = () => {
     ${o.contratos.length ? `<div class="fig-n"><div class="l">Certificado acumulado</div><div class="v">${money(certAcum)}</div><div class="d">${pct(contratado ? certAcum / contratado : 0)} de ${money(contratado)} contratado</div></div>
     <div class="fig-n"><div class="l">Fondo de reparo retenido</div><div class="v">${money(-fondo)}</div><div class="d">${cs.length} certificados emitidos</div></div>` :
     `<div class="fig-n"><div class="l">Gasto real registrado</div><div class="v">${money(gastoReal)}</div><div class="d">${pct(P.total ? gastoReal / P.total : 0)} del presupuesto</div></div>`}
+  </div>
+  <h3 style="margin:18px 0 8px">Comitente y margen del estudio</h3>
+  <div class="figs">
+    <div class="fig-n"><div class="l">Presupuesto ${o.bloqueo ? 'base bloqueado' : 'base'}</div><div class="v">${money(P.base.total)}</div><div class="d">${o.bloqueo ? `bloqueado el ${fDate(o.bloqueo.fecha)}` : '<span style="color:var(--warn)">sin bloquear: sigue los precios vigentes</span>'}</div></div>
+    <div class="fig-n"><div class="l">Adicionales</div><div class="v">${money(P.totalAdic)}</div><div class="d">${P.adic.length ? `${P.adic.length} adicional${P.adic.length > 1 ? 'es' : ''} · ${pct(P.base.total ? P.totalAdic / P.base.total : 0, 1)} sobre el base${pend.length ? ` · ${pend.length} a aprobar` : ''}` : 'sin adicionales'}</div></div>
+    <div class="fig-n"><div class="l">Al comitente (con índices)</div><div class="v">${money(venta)}</div><div class="d">margen previsto ${money(venta - costo)} · ${pct(venta ? (venta - costo) / venta : 0, 1)}</div></div>
+    ${gens.length ? `<div class="fig-n"><div class="l">Certificado al comitente</div><div class="v">${money(certCli)}</div><div class="d">${gens.length} certificados generales · diferencia real ${money(certCli - costoCert)} sobre lo certificado a contratistas</div></div>` : ''}
   </div>
   <div class="cols cols-21">
     <section><h3>Curva de inversión: plan${PL.puntos.length ? ' contra certificado' : ''}</h3>
@@ -736,13 +754,13 @@ docs.compras = o => { const L = compras(o);
   ${L.map(x => `<tr><td>${fDate(x.comprarAntes)}</td><td>${esc(x.ins.desc)}</td><td class="n">${qty(x.q)}</td><td>${esc(x.ins.u)}</td><td class="n">${x.pres > 1 ? `${x.envases} × ${qty(x.pres)}` : ''}</td><td class="n">${money(x.costo)}</td><td>${esc(x.estado)}</td></tr>`).join('')}
   <tr class="tot"><td colspan="5">Total estimado sin IVA</td><td class="n">${money(sum(L.map(x => x.costo)))}</td><td></td></tr></tbody></table>`; };
 /* ---------- Exportar a Excel (.xlsx mínimo, sin librerías) ---------- */
-const XLSX_ST = {b:1, n:2, nb:3, h:4, in:5, w:6, t:7, q:8}; // estilos definidos en xlsxStyles
+const XLSX_ST = {b:1, n:2, nb:3, h:4, in:5, w:6, t:7, q:8, p:9, pb:10}; // estilos definidos en xlsxStyles
 const xlsxStyles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
 <numFmts count="2"><numFmt numFmtId="164" formatCode="#,##0.00"/><numFmt numFmtId="165" formatCode="#,##0.###"/></numFmts>
 <fonts count="3"><font><sz val="10"/><name val="Arial"/></font><font><b/><sz val="10"/><name val="Arial"/></font><font><b/><sz val="14"/><name val="Arial"/></font></fonts>
 <fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE9EBED"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFF6D5"/></patternFill></fill></fills>
 <borders count="2"><border/><border><left style="thin"><color rgb="FFBBBBBB"/></left><right style="thin"><color rgb="FFBBBBBB"/></right><top style="thin"><color rgb="FFBBBBBB"/></top><bottom style="thin"><color rgb="FFBBBBBB"/></bottom></border></borders>
-<cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="9"><xf/>
+<cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="11"><xf/>
 <xf fontId="1" applyFont="1"/>
 <xf numFmtId="164" borderId="1" applyNumberFormat="1" applyBorder="1"/>
 <xf numFmtId="164" fontId="1" fillId="2" borderId="1" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>
@@ -750,7 +768,7 @@ const xlsxStyles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styl
 <xf numFmtId="164" fillId="3" borderId="1" applyNumberFormat="1" applyFill="1" applyBorder="1"/>
 <xf borderId="1" applyBorder="1"><alignment wrapText="1" vertical="top"/></xf>
 <xf fontId="2" applyFont="1"/>
-<xf numFmtId="165" borderId="1" applyNumberFormat="1" applyBorder="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+<xf numFmtId="165" borderId="1" applyNumberFormat="1" applyBorder="1"/><xf numFmtId="10" borderId="1" applyNumberFormat="1" applyBorder="1"/><xf numFmtId="10" fontId="1" fillId="2" borderId="1" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
 const xEsc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const colL = i => { let s = ''; i++; while (i) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = (i - m - 1) / 26; } return s; };
 function xlsxSheet(rows, widths, merges = []) {
@@ -781,11 +799,31 @@ function descargarXlsx(nombre, hoja, rows, widths, merges) {
     ['xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
     ['xl/styles.xml', xlsxStyles],
     ['xl/worksheets/sheet1.xml', xlsxSheet(rows, widths, merges)]]);
-  try { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nombre; document.body.appendChild(a); a.click(); a.remove(); toast(`Descargado ${nombre}`); }
+  try { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nombre.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[–—]/g, '-').replace(/°/g, '').replace(/[^\w .,()-]/g, '').replace(/\s+/g, ' '); document.body.appendChild(a); a.click(); a.remove(); toast(`Descargado ${nombre}`); }
   catch (err) { toast('La descarga no está disponible en esta vista previa.'); }
   return blob;
 }
 const fx = s => ({v:s});
+// Cualquier documento imprimible pasado a Excel: textos como filas, tablas con números reales
+function xlsxDesdeDoc(el, nombre) {
+  const R = [], merges = []; let maxC = 2;
+  const num = t => { const x = t.replace(/\s/g, ''); if (/^-?\$?-?[\d.]+(,\d+)?$/.test(x)) return {n:parseFloat(x.replace(/\$/g, '').replace(/\./g, '').replace(',', '.'))}; if (/^-?[\d.]+(,\d+)?%$/.test(x)) return {n:parseFloat(x.replace('%', '').replace(/\./g, '').replace(',', '.')) / 100, p:1}; return null; };
+  const rot = el.querySelector('.rotulo'); if (rot) { rot.querySelectorAll(':scope > div').forEach(d => R.push([d.innerText.replace(/\s*\n\s*/g, ' · ').trim()])); R.push([]); }
+  const walk = node => { for (const c of node.children) {
+    if (c.classList.contains('rotulo') || c.classList.contains('chart') || c.classList.contains('legend') || c.classList.contains('firmas')) continue;
+    if (c.tagName === 'TABLE') { c.querySelectorAll('tr').forEach(tr => { const bold = tr.classList.contains('rub') || tr.classList.contains('tot'), row = []; let col = 0;
+        tr.querySelectorAll('th,td').forEach(td => { const t = td.innerText.trim(), sp = +td.colSpan || 1, nn = td.tagName === 'TD' && td.classList.contains('n') && num(t);
+          row[col] = td.tagName === 'TH' ? {v:t, s:'h'} : nn ? {v:nn.n, s:nn.p ? (bold ? 'pb' : 'p') : (bold ? 'nb' : 'n')} : {v:t, s:bold ? 'b' : 'w'};
+          if (sp > 1) merges.push(`${colL(col)}${R.length + 1}:${colL(col + sp - 1)}${R.length + 1}`); col += sp; });
+        maxC = Math.max(maxC, col); R.push(row); }); R.push([]); }
+    else if (/^(H1|H2|H3)$/.test(c.tagName)) R.push([{v:c.innerText.trim(), s:c.tagName === 'H1' ? 't' : 'b'}]);
+    else if (/^(UL|OL)$/.test(c.tagName)) c.querySelectorAll('li').forEach(li => R.push(['• ' + li.innerText.trim()]));
+    else if (c.tagName === 'P') { const t = c.innerText.trim(); if (t) R.push([t]); }
+    else if (c.children.length) walk(c); } };
+  walk(el);
+  const W = Array.from({length:maxC}, (_, i) => i === 1 ? 46 : 14); W[0] = maxC > 2 ? 10 : 60;
+  return descargarXlsx(nombre, 'Hoja1', R, W, merges);
+}
 // Pedido de cotización a contratistas: celdas amarillas para completar, parciales y total con fórmulas
 const xlsx = {};
 xlsx.pliego = o => { const cfg = S.ui.pliego || {rubros:o.rubros.map(r => r.cod)}, rs = o.rubros.filter(r => cfg.rubros.includes(r.cod));
@@ -821,7 +859,7 @@ views.documento = () => {
     <div class="grid-f"><label class="f" style="display:flex;gap:8px;align-items:center;flex-direction:row"><input type="checkbox" data-act="togAnticipo" data-ci="${ci}" ${c.anticipo > 0 ? 'checked' : ''} style="width:20px;height:20px;min-height:0"> Anticipo financiero</label>
     ${c.anticipo > 0 ? `<label class="f">Anticipo (%)${numIn(C('anticipo'), c.anticipo, 'pct')}</label>` : ''}
     <label class="f">Fondo de reparo (%)${numIn(C('fondoReparo'), c.fondoReparo, 'pct')}</label>${plazoIn(C(), c)}</div></div>`; }
-  return `${pre}<div class="docbar no-print"><button class="ghost" data-act="back" type="button">← Volver</button><span class="small mute">Vista de impresión en A4. Si el botón no abre el diálogo, abrí la app desde el repositorio (app/index.html) y usá Ctrl+P.</span>${xlsx[d.type] ? '<button class="ghost" data-act="xlsx" type="button">Descargar Excel</button>' : ''}<button data-act="print" type="button">Imprimir o guardar PDF</button></div><article class="doc">${html}</article>`;
+  return `${pre}<div class="docbar no-print"><button class="ghost" data-act="back" type="button">← Volver</button><span class="small mute">Vista de impresión en A4. Si el botón no abre el diálogo, abrí la app desde el repositorio (app/index.html) y usá Ctrl+P.</span><button class="ghost" data-act="xlsx" type="button">Descargar Excel</button><button data-act="print" type="button">Imprimir o guardar PDF</button></div><article class="doc">${html}</article>`;
 };
 
 /* ---------- Gráfico de curva de inversión ---------- */
@@ -946,7 +984,7 @@ main.addEventListener('click', e => {
   else if (a === 'addJornal') { snapshot(); const n = S.jornales.filter(j => j.cod.startsWith('MOC')).length + 1; S.jornales.push({...MOC, cod:'MOC' + n, desc:'Contratista ' + n + ' (presupuesto global)'}); commit(); }
   else if (a === 'addInsumo') { snapshot(); S.insumos.unshift({cod:'N' + Date.now().toString(36).toUpperCase(), tipo:'Otros', desc:'Nuevo insumo', pres:1, u:'u', pu:0}); S.ui.qIns = ''; commit(); }
   else if (a === 'addIndice') { snapshot(); const l = S.indices[S.indices.length - 1]; const [y, m] = l.mes.split('-').map(Number); const d = new Date(y, m, 1); S.indices.push({mes:`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`, valor:l.valor}); commit(); }
-  else if (a === 'xlsx') { const d = S.ui.doc; xlsx[d.type]?.(o, d.id); }
+  else if (a === 'xlsx') { const d = S.ui.doc; if (xlsx[d.type]) xlsx[d.type](o, d.id); else { const el = $('.doc'), t = (el.querySelector('h1')?.innerText || d.type).replace(/[\\/:*?"<>|]/g, '').trim(); xlsxDesdeDoc(el, `${t} - ${o.nombre.replace(/[\\/:*?"<>|]/g, '')}.xlsx`.slice(0, 120)); } }
   else if (a === 'vistaPlan') { S.ui.vistaPlan = b.dataset.v; queueRender(); }
   else if (a === 'vistaP') { S.ui.vistaP = b.dataset.v; queueRender(); }
   else if (a === 'newAdic') { snapshot(); o.adicionales ||= []; const n = (o.adicionales.at(-1)?.n || 0) + 1; o.adicionales.push({n, fecha:today(), titulo:'', aprobado:null}); addAdicItem(o, n); commit(); toast(`Adicional N° ${String(n).padStart(2, '0')} creado.`); }
