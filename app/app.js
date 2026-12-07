@@ -34,7 +34,7 @@ function fromSeed() {
   const R = window.SEED_RAW;
   const s = {
     params: {...R.params, anticipoCompraDias: 7},
-    jornales: R.jornales.map(j => ({...j})),
+    jornales: [...R.jornales.map(j => ({...j, cs:true})), {...MOC}],
     insumos: R.insumos.map(i => ({...i})),
     apus: R.apus.map(a => JSON.parse(JSON.stringify(a))),
     pliego: R.pliego,
@@ -99,14 +99,16 @@ const O = () => S.obras.find(o => o.id === S.obraId) || S.obras[0];
 const OI = () => S.obras.indexOf(O());
 const insIdx = () => Object.fromEntries(S.insumos.map(i => [i.cod, i]));
 const apuIdx = () => Object.fromEntries(S.apus.map(a => [String(a.id), a]));
-const jornalHora = j => (j?.basico || 0) * (1 + (S.params.cargasSociales || 0));
+const jornalHora = j => (j?.basico || 0) * (1 + (j?.cs === false ? 0 : (S.params.cargasSociales || 0)));
+const MOC = {cod:'MOC', desc:'Mano de obra contratista (presupuesto global)', u:'gl', basico:0, cs:false};
+function migrar(s) { s.jornales.forEach(j => { if (j.cs == null) j.cs = true; if (!j.u) j.u = 'hs'; }); if (!s.jornales.some(j => j.cod === 'MOC')) s.jornales.push({...MOC}); return s; }
 const factorK = () => { const P = S.params; return (1 + P.gg) * (1 + P.gf) * (1 + P.beneficio) * (1 + P.impuestos); };
 
 function apuCalc(a, II = insIdx()) {
   const P = S.params, inc = P.incremento || 1;
   const J = Object.fromEntries(S.jornales.map(j => [j.cod, j]));
   const mat = a.mat.map(l => { const i = II[l.cod]; const pu = (i?.pu || 0) * inc; return {...l, desc:i?.desc || l.cod, u:i?.u || '', pu, parc:pu * l.cc}; });
-  const mo = a.mo.map(l => { const j = J[l.cod], i = j ? null : II[l.cod]; const pu = (j ? jornalHora(j) : (i?.pu || 0)) * inc; return {...l, desc:j?.desc || i?.desc || l.cod, u:j ? 'hs' : (i?.u || ''), pu, parc:pu * l.cc}; });
+  const mo = a.mo.map(l => { const j = J[l.cod], i = j ? null : II[l.cod]; const pu = (j ? jornalHora(j) : (i?.pu || 0)) * inc; return {...l, desc:j?.desc || i?.desc || l.cod, u:j ? (j.u || 'hs') : (i?.u || ''), pu, parc:pu * l.cc, sinCargas:j ? j.cs === false : true}; });
   const eq = sum(a.eq.map(e => e.monto * inc));
   const cm = sum(mat.map(l => l.parc)), cmo = sum(mo.map(l => l.parc)), costo = cm + cmo + eq;
   const g = costo * P.gg, f = (costo + g) * P.gf, b = (costo + g + f) * P.beneficio, t = (costo + g + f + b) * P.impuestos;
@@ -190,7 +192,7 @@ function compras(o = O()) {
 /* ---------- Alertas ---------- */
 function alertas(o = O()) {
   const out = [], P = presu(o);
-  if (!S.params.cargasSociales) out.push(['warn', 'Las cargas sociales están en 0 %: los jornales de los análisis no incluyen cargas (la planilla original también). Revisalo en Insumos y jornales.']);
+  if (!S.params.cargasSociales) out.push(['warn', 'Las cargas sociales están en 0 %: los jornales de los análisis no incluyen cargas (la planilla original también). Revisalo en Insumos y jornales. La mano de obra contratista (MOC) no lleva cargas.']);
   const sinPrecio = P.rows.filter(r => !r.pu);
   if (sinPrecio.length) out.push(['warn', `${sinPrecio.length} ítems sin precio (${sinPrecio.slice(0, 4).map(r => r.it.cod).join(', ')}${sinPrecio.length > 4 ? '…' : ''}).`]);
   const malPlan = o.items.filter(i => i.q && Math.abs(sum(i.plan || []) - 1) > 0.005);
@@ -258,9 +260,9 @@ views.insumos = () => {
     <label class="f">Incremento (coef.) ${numIn('params.incremento', P.incremento)}<span class="small">multiplica todos los precios base</span></label>
     <label class="f">Anticipo de compra (días) ${numIn('params.anticipoCompraDias', P.anticipoCompraDias)}</label></div>
     <p class="small mute">Factor de paso de costo a precio: ${qty(factorK())} (GG, GF, beneficio e impuestos en cascada, como en la planilla).</p></section>
-  <section class="panel"><h3>Jornales (mano de obra por hora)</h3><div class="scroll"><table><thead><tr><th>Código</th><th>Categoría</th><th class="n">Básico $/h</th><th class="n">Con cargas $/h</th></tr></thead><tbody>
-    ${S.jornales.map((j, k) => `<tr><td>${esc(j.cod)}</td><td>${esc(j.desc)}</td><td class="n">${numIn(`jornales.${k}.basico`, j.basico)}</td><td class="n">${money2(jornalHora(j))}</td></tr>`).join('')}
-    </tbody></table></div><p class="small mute">Valores de la planilla (13/05/2021). Actualizalos con la escala UOCRA vigente para Tucumán.</p>
+  <section class="panel"><h3>Mano de obra</h3><div class="scroll"><table><thead><tr><th>Código</th><th>Categoría</th><th>U.</th><th class="n">Básico</th><th>Cargas sociales</th><th class="n">Precio usado</th></tr></thead><tbody>
+    ${S.jornales.map((j, k) => `<tr><td>${esc(j.cod)}</td><td><input class="txt" data-set="jornales.${k}.desc" value="${esc(j.desc)}"></td><td><input class="txt" style="width:4em" data-set="jornales.${k}.u" value="${esc(j.u || 'hs')}"></td><td class="n">${numIn(`jornales.${k}.basico`, j.basico)}</td><td><select data-set="jornales.${k}.cs" data-t="bool" aria-label="Cargas sociales de ${esc(j.cod)}"><option value="1">Aplica (UOCRA)</option><option value="0" ${j.cs === false ? 'selected' : ''}>No aplica (contratista)</option></select></td><td class="n">${money2(jornalHora(j))}</td></tr>`).join('')}
+    </tbody></table></div><p class="small mute">Jornales UOCRA de la planilla (13/05/2021): actualizalos con la escala vigente en Tucumán. La categoría MOC es para el contratista que cotiza la mano de obra en forma global: no se le imputan cargas sociales. Cargá su precio y usala en el análisis con coeficiente 1 (o la fracción que corresponda). <button class="ghost" data-act="addJornal" type="button">Agregar categoría contratista</button></p>
     <h3 style="margin-top:14px">Índice para redeterminación</h3><div class="scroll" style="max-height:220px"><table><thead><tr><th>Mes</th><th class="n">Valor $/m²</th></tr></thead><tbody>
     ${S.indices.map((x, k) => `<tr><td>${esc(x.mes)}</td><td class="n">${numIn(`indices.${k}.valor`, x.valor)}</td></tr>`).join('')}</tbody></table></div>
     <p class="small mute">Fuente: revista AyC nov-2026, valor del m² de construcción en Tucumán. <button class="ghost" data-act="addIndice" type="button">Agregar mes</button></p></section></div>
@@ -287,8 +289,8 @@ views.apu = () => {
       <div class="scroll"><table><thead><tr><th>Sección</th><th>Código</th><th>Concepto</th><th>U.</th><th class="n">Coef. (C.C.)</th><th class="n">P.U.</th><th class="n">Parcial</th><th></th></tr></thead><tbody>
       ${c.mat.map((l, j) => `<tr><td class="small mute">${j ? '' : 'Materiales'}</td><td>${esc(l.cod)}</td><td>${esc(l.desc)}</td><td>${esc(l.u)}</td><td class="n">${numIn(`apus.${k}.mat.${j}.cc`, l.cc)}</td><td class="n">${money2(l.pu)}</td><td class="n">${money2(l.parc)}</td><td><button class="ghost" data-act="delLinea" data-k="${k}" data-s="mat" data-j="${j}" aria-label="Quitar">×</button></td></tr>`).join('')}
       <tr><td></td><td colspan="7"><select data-act="addMat" data-k="${k}"><option value="">+ agregar material…</option>${S.insumos.map(i => `<option value="${esc(i.cod)}">${esc(i.desc)} (${esc(i.u)})</option>`).join('')}</select></td></tr>
-      ${c.mo.map((l, j) => `<tr><td class="small mute">${j ? '' : 'Mano de obra'}</td><td>${esc(l.cod)}</td><td>${esc(l.desc)}</td><td>hs</td><td class="n">${numIn(`apus.${k}.mo.${j}.cc`, l.cc)}</td><td class="n">${money2(l.pu)}</td><td class="n">${money2(l.parc)}</td><td><button class="ghost" data-act="delLinea" data-k="${k}" data-s="mo" data-j="${j}" aria-label="Quitar">×</button></td></tr>`).join('')}
-      <tr><td></td><td colspan="7"><select data-act="addMo" data-k="${k}"><option value="">+ agregar mano de obra…</option>${S.jornales.map(j => `<option value="${esc(j.cod)}">${esc(j.desc)}</option>`).join('')}</select></td></tr>
+      ${c.mo.map((l, j) => `<tr><td class="small mute">${j ? '' : 'Mano de obra'}</td><td>${esc(l.cod)}</td><td>${esc(l.desc)}${l.sinCargas ? ' <span class="tag">sin cargas sociales</span>' : ''}</td><td>${esc(l.u)}</td><td class="n">${numIn(`apus.${k}.mo.${j}.cc`, l.cc)}</td><td class="n">${money2(l.pu)}</td><td class="n">${money2(l.parc)}</td><td><button class="ghost" data-act="delLinea" data-k="${k}" data-s="mo" data-j="${j}" aria-label="Quitar">×</button></td></tr>`).join('')}
+      <tr><td></td><td colspan="7"><select data-act="addMo" data-k="${k}"><option value="">+ agregar mano de obra…</option>${S.jornales.map(j => `<option value="${esc(j.cod)}">${esc(j.desc)}${j.cs === false ? ' · sin cargas' : ''}</option>`).join('')}</select></td></tr>
       ${c.eq ? `<tr><td class="small mute">Transporte y equipo</td><td colspan="5"></td><td class="n">${money2(c.eq)}</td><td></td></tr>` : ''}
       <tr class="tot"><td colspan="6">Costo-costo</td><td class="n">${money2(c.costo)}</td><td></td></tr>
       <tr><td colspan="6">Gastos generales ${pct(S.params.gg)}</td><td class="n">${money2(c.g)}</td><td></td></tr>
@@ -608,6 +610,7 @@ main.addEventListener('click', e => {
   else if (a === 'print') { try { window.print(); } catch (err) { toast('La impresión no está disponible en esta vista previa.'); } }
   else if (a === 'delLinea') { snapshot(); S.apus[+b.dataset.k][b.dataset.s].splice(+b.dataset.j, 1); commit(); }
   else if (a === 'newApu') { snapshot(); const id = Math.max(0, ...S.apus.map(x => +x.id || 0)) + 1; S.apus.push({id, desc:'Nuevo análisis', u:'m2', rubro:'Obra civil', mat:[], mo:[], eq:[], puHoja:0}); S.ui.apu = String(id); commit(); }
+  else if (a === 'addJornal') { snapshot(); const n = S.jornales.filter(j => j.cod.startsWith('MOC')).length + 1; S.jornales.push({...MOC, cod:'MOC' + n, desc:'Contratista ' + n + ' (presupuesto global)'}); commit(); }
   else if (a === 'addInsumo') { snapshot(); S.insumos.unshift({cod:'N' + Date.now().toString(36).toUpperCase(), tipo:'Otros', desc:'Nuevo insumo', pres:1, u:'u', pu:0}); S.ui.qIns = ''; commit(); }
   else if (a === 'addIndice') { snapshot(); const l = S.indices[S.indices.length - 1]; const [y, m] = l.mes.split('-').map(Number); const d = new Date(y, m, 1); S.indices.push({mes:`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`, valor:l.valor}); commit(); }
   else if (a === 'addItem') { snapshot(); const r = o.rubros[o.rubros.length - 1] || (o.rubros.push({cod:'1', nombre:'General'}), o.rubros[0]); const n = o.items.filter(i => i.rubro === r.cod).length + 1; o.items.push({cod:`${r.cod}.${n}`, rubro:r.cod, desc:'Nuevo ítem', u:'m2', q:1, apu:null, pumat:0, pumo:0, plan:Array(o.semanas).fill(0)}); commit(); toast(`Ítem ${r.cod}.${n} agregado al rubro ${r.nombre}.`); }
@@ -633,17 +636,17 @@ $('#modal').addEventListener('click', e => {
   if (k === 'new') { snapshot(); const id = 'o' + Date.now().toString(36); S.obras.push({id, nombre:'Obra nueva', etapa:'', comitente:'', ubicacion:'San Miguel de Tucumán', sup:0, fechaPresu:today(), inicio:today(), semanas:12, rubros:[{cod:'1', nombre:'Trabajos preliminares'}], items:[], contratos:[], certificados:[], ordenes:[], compras:{}, gastos:{}, specs:{}, obs:['Los precios no incluyen IVA.']}); S.obraId = id; location.hash = 'presupuesto'; }
   if (k === 'dup') { snapshot(); const c = JSON.parse(JSON.stringify(o)); c.id = 'o' + Date.now().toString(36); c.nombre += ' (copia)'; c.certificados = []; S.obras.push(c); S.obraId = c.id; }
   if (k === 'exp') { try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(S, null, 1)], {type:'application/json'})); a.download = `presupuesto-obra-${today()}.json`; a.click(); } catch (err) { toast('La descarga no está disponible en esta vista previa.'); } }
-  if (k === 'reset') { snapshot(); S = fromSeed(); toast('Datos restablecidos desde las planillas. Podés deshacer.'); }
+  if (k === 'reset') { snapshot(); S = migrar(fromSeed()); toast('Datos restablecidos desde las planillas. Podés deshacer.'); }
   $('#modal').hidden = true; commit();
 });
 $('#modal').addEventListener('change', e => {
   if (e.target.dataset.m !== 'imp' || !e.target.files[0]) return;
-  e.target.files[0].text().then(t => { const v = JSON.parse(t); if (!v.obras) throw new Error('archivo sin obras'); snapshot(); S = v; $('#modal').hidden = true; commit(); toast('Respaldo importado.'); }).catch(err => toast('No se pudo importar: ' + err.message));
+  e.target.files[0].text().then(t => { const v = JSON.parse(t); if (!v.obras) throw new Error('archivo sin obras'); snapshot(); S = migrar(v); $('#modal').hidden = true; commit(); toast('Respaldo importado.'); }).catch(err => toast('No se pudo importar: ' + err.message));
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') $('#modal').hidden = true; if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); $('#undoBtn').click(); } });
 window.addEventListener('hashchange', () => { render(); $('#main').focus({preventScroll:true}); window.scrollTo(0, 0); });
 
-S = load();
+S = migrar(load());
 S.ui ||= {};
 render();
 }
