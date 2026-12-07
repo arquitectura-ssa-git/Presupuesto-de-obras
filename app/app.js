@@ -131,7 +131,7 @@ function generalesDesde(o) { // un certificado general por cada fecha de certifi
   const fs = [...new Set(o.certificados.map(c => c.fecha))].sort();
   return fs.map((f, k) => ({n:k, desde:k ? addDays(fs[k - 1], 1) : o.inicio, hasta:f, honorarios:0}));
 }
-function migrar(s) { s.obras.forEach(o => { if (!o.generales) o.generales = generalesDesde(o); }); s.jornales.forEach(j => { if (j.cs == null) j.cs = true; if (!j.u) j.u = 'hs'; }); if (!s.jornales.some(j => j.cod === 'MOC')) s.jornales.push({...MOC}); return s; }
+function migrar(s) { s.obras.forEach(o => { if (!o.generales) o.generales = generalesDesde(o); o.indCliente ||= {general:1, rubros:{}, items:{}}; o.contratos.forEach(c => { if (c.indice == null) c.indice = 1; c.indItems ||= {}; }); }); s.jornales.forEach(j => { if (j.cs == null) j.cs = true; if (!j.u) j.u = 'hs'; }); if (!s.jornales.some(j => j.cod === 'MOC')) s.jornales.push({...MOC}); return s; }
 const factorK = () => { const P = S.params; return (1 + P.gg) * (1 + P.gf) * (1 + P.beneficio) * (1 + P.impuestos); };
 
 function apuCalc(a, II = insIdx()) {
@@ -167,7 +167,12 @@ function plan(o = O()) {
   let racc = 0; const puntos = certs.map(x => { racc += x.subtotal; const w = x.cert.fecha < o.inicio ? 0 : pIdx(o, x.cert.fecha); return {w, v:racc, cert:x.cert}; });
   return {P, sem, acum, total:P.total, puntos, real};
 }
-function precioContrato(c, r) { return c.tipo === 'MO' ? r.pumo : r.pu; }
+function precioBase(c, r) { return c.tipo === 'MO' ? r.pumo : r.pu; }
+function coefContrato(c, cod) { return c.indItems?.[cod] ?? c.indice ?? 1; }
+function precioContrato(c, r) { return precioBase(c, r) * coefContrato(c, r.it.cod); }
+function coefCliente(o, it) { const k = o.indCliente || {}; return k.items?.[it.cod] ?? k.rubros?.[it.rubro] ?? k.general ?? 1; }
+const coefIn = (map, cod, v, ph) => `<input class="num coef" inputmode="decimal" data-act="coef" data-map="${map}" data-cod="${esc(cod)}" value="${v == null ? '' : inNum(v)}" placeholder="${ph == null ? '' : inNum(ph)}" aria-label="Índice ${esc(cod)}">`;
+const coefTxt = k => Math.abs(k - 1) < 1e-9 ? 'sin ajuste' : k < 1 ? `${pct(1 - k, 1)} menos` : `${pct(k - 1, 1)} más`;
 function contratoRows(o, c, P = presu(o)) { return P.rows.filter(r => c.rubros.includes(r.it.rubro)); }
 function montoContrato(o, c, P) { return sum(contratoRows(o, c, P).map(r => precioContrato(c, r) * (r.it.q || 0))); }
 function indiceMes(mes) { const xs = S.indices.filter(i => i.mes <= mes).sort((a, b) => a.mes < b.mes ? 1 : -1); return xs[0]?.valor || 0; }
@@ -440,9 +445,9 @@ views.contratos = () => {
   const ci = o.contratos.indexOf(sel);
   const C = (...k) => P_('contratos', ci, ...k);
   return head('Contratos y órdenes de trabajo', 'Cada contrato agrupa rubros del presupuesto. De acá salen el contrato imprimible, las órdenes de trabajo y los certificados.', `<button class="ghost" data-act="newContrato" type="button">Nuevo contrato</button>`) +
-  (o.contratos.length ? `<div class="scroll"><table><thead><tr><th>Contrato</th><th>Contratista</th><th>Tipo</th><th class="n">Monto</th><th class="n">Certificado</th><th class="n">Avance</th></tr></thead><tbody>
+  (o.contratos.length ? `<div class="scroll"><table><thead><tr><th>Contrato</th><th>Contratista</th><th>Tipo</th><th class="n">Monto presupuesto</th><th class="n">Monto contrato</th><th class="n">Certificado</th><th class="n">Avance</th></tr></thead><tbody>
   ${o.contratos.map(c => { const m = montoContrato(o, c, P), ch = certChain(o, c), ac = ch.length ? ch[ch.length - 1].acumSub : 0;
-    return `<tr class="click ${c === sel ? 'sel' : ''}" data-contrato="${esc(c.id)}"><td>${esc(c.nombre)}</td><td>${esc(c.contratista)}</td><td>${c.tipo === 'MO' ? 'Mano de obra' : 'Materiales y mano de obra'}</td><td class="n">${money(m)}</td><td class="n">${money(ac)}</td><td class="n">${pct(m ? ac / m : 0)}</td></tr>`; }).join('')}</tbody></table></div>` : '<div class="panel soft"><p>Esta obra todavía no tiene contratos. Creá uno y elegí los rubros que abarca.</p></div>') +
+    return `<tr class="click ${c === sel ? 'sel' : ''}" data-contrato="${esc(c.id)}"><td>${esc(c.nombre)}</td><td>${esc(c.contratista)}</td><td>${c.tipo === 'MO' ? 'Mano de obra' : 'Materiales y mano de obra'}</td><td class="n">${money(sum(contratoRows(o, c, P).map(r => precioBase(c, r) * (r.it.q || 0))))}</td><td class="n">${money(m)}</td><td class="n">${money(ac)}</td><td class="n">${pct(m ? ac / m : 0)}</td></tr>`; }).join('')}</tbody></table></div>` : '<div class="panel soft"><p>Esta obra todavía no tiene contratos. Creá uno y elegí los rubros que abarca.</p></div>') +
   (sel ? `<h2>${esc(sel.nombre)}</h2><div class="cols"><section class="panel">
     <div class="grid-f"><label class="f">Nombre<input class="txt" data-set="${C('nombre')}" value="${esc(sel.nombre)}"></label><label class="f">Contratista<input class="txt" data-set="${C('contratista')}" value="${esc(sel.contratista)}"></label>
     <label class="f">CUIT<input class="txt" data-set="${C('cuit')}" value="${esc(sel.cuit)}"></label>
@@ -452,15 +457,30 @@ views.contratos = () => {
     <label class="f">Redeterminación<select data-set="${C('redet', 'activa')}" data-t="bool"><option value="0">Manual por certificado</option><option value="1" ${sel.redet?.activa ? 'selected' : ''}>Automática por índice</option></select></label>
     <label class="f">Mes base del índice<input type="month" data-set="${C('redet', 'base')}" data-t="text" value="${esc(sel.redet?.base || '')}"></label></div>
     <label class="f">Forma de pago<input class="txt" data-set="${C('pago')}" value="${esc(sel.pago || '')}"></label>
+    <label class="f" style="max-width:340px">Índice de ajuste del contrato (coef.)${numIn(C('indice'), sel.indice ?? 1)}<span class="small">Sobre los precios del presupuesto. 0,92 = 8 % de descuento. Cada ítem puede tener el suyo abajo.</span></label>
     <h3 style="margin-top:14px">Rubros del contrato</h3>${o.rubros.map(r => `<label style="display:inline-flex;gap:6px;align-items:center;margin:4px 14px 4px 0"><input type="checkbox" data-act="contratoRubro" value="${esc(r.cod)}" ${sel.rubros.includes(r.cod) ? 'checked' : ''}> ${esc(r.nombre)}</label>`).join('')}
     <div class="tools" style="margin-top:14px"><button data-doc="contrato" data-id="${esc(sel.id)}">Ver contrato</button><button class="ghost" data-act="newOrden" type="button">Nueva orden de trabajo</button><a class="btn ghost" href="#certificados" data-contrato-go="${esc(sel.id)}">Certificados</a></div></section>
     <section class="panel"><h3>Órdenes de trabajo</h3>
     ${o.ordenes.filter(x => x.contrato === sel.id).map(x => { const k = o.ordenes.indexOf(x); return `<div style="border-top:1px solid var(--rule);padding:10px 0"><div class="grid-f" style="margin:0"><label class="f">OT N° ${String(x.n).padStart(2, '0')} · título<input class="txt" data-set="${P_('ordenes', k, 'titulo')}" value="${esc(x.titulo)}"></label><label class="f">Fecha<input type="date" data-set="${P_('ordenes', k, 'fecha')}" data-t="text" value="${esc(x.fecha)}"></label>${plazoIn(P_('ordenes', k), x)}</div>
       <label class="f">Ítems (códigos separados por coma)<input class="txt" data-set="${P_('ordenes', k, 'items')}" data-t="list" value="${esc(x.items.join(', '))}"></label>
       <label class="f">Indicaciones<textarea data-set="${P_('ordenes', k, 'obs')}" data-t="text" style="min-height:60px">${esc(x.obs || '')}</textarea></label>
-      <button class="ghost" data-doc="orden" data-id="${k}" style="margin-top:6px">Ver orden de trabajo</button></div>`; }).join('') || '<p class="mute">Sin órdenes todavía.</p>'}</section></div>` : '');
+      <button class="ghost" data-doc="orden" data-id="${k}" style="margin-top:6px">Ver orden de trabajo</button></div>`; }).join('') || '<p class="mute">Sin órdenes todavía.</p>'}</section></div>
+    ${tablaPreciosContrato(o, sel, ci, P)}` : '');
 };
 
+// Antes de cambiar índices de un contrato, los certificados cerrados guardan el precio con que se emitieron
+function congelarPrecios(o, c) {
+  if (!c) return; const rows = contratoRows(o, c), cs = o.certificados.filter(x => x.contrato === c.id).sort((a, b) => a.n - b.n).slice(0, -1);
+  for (const cert of cs) { cert.precios ||= {}; for (const r of rows) if (cert.precios[r.it.cod] == null) cert.precios[r.it.cod] = precioContrato(c, r); }
+}
+function tablaPreciosContrato(o, c, ci, P) {
+  const rows = contratoRows(o, c, P); if (!rows.length) return '';
+  const base = sum(rows.map(r => precioBase(c, r) * (r.it.q || 0))), m = montoContrato(o, c, P), map = P_('contratos', ci, 'indItems');
+  return `<h3 style="margin-top:18px">Precios acordados con el contratista</h3><p class="small mute">Los precios del presupuesto son la base. El índice ajusta cada precio una vez arreglado con el contratista: vacío toma el índice del contrato (${inNum(c.indice ?? 1)}). Los certificados ya emitidos conservan sus precios.</p>
+  <div class="scroll" style="max-height:52vh"><table><thead><tr><th>N°</th><th>Ítem</th><th>U.</th><th class="n">Cantidad</th><th class="n">P.U. presupuesto</th><th class="n">Índice</th><th class="n">P.U. contrato</th><th class="n">Parcial contrato</th></tr></thead><tbody>
+  ${rows.map(r => `<tr><td>${esc(r.it.cod)}</td><td>${esc(r.it.desc)}</td><td>${esc(r.it.u)}</td><td class="n">${qty(r.it.q)}</td><td class="n">${money2(precioBase(c, r))}</td><td class="n">${coefIn(map, r.it.cod, c.indItems?.[r.it.cod], c.indice ?? 1)}</td><td class="n">${money2(precioContrato(c, r))}</td><td class="n">${money(precioContrato(c, r) * (r.it.q || 0))}</td></tr>`).join('')}
+  <tr class="tot"><td colspan="4">Presupuesto ${money(base)} · contrato ${money(m)}</td><td colspan="3" class="n">${base ? (m <= base ? `Ahorro ${money(base - m)} (${pct(1 - m / base, 1)})` : `Mayor costo ${money(m - base)} (${pct(m / base - 1, 1)})`) : ''}</td><td class="n">${money(m)}</td></tr></tbody></table></div>`;
+}
 views.certificados = () => {
   const o = O();
   if (!o.contratos.length) return head('Mediciones y certificados', '') + '<div class="panel soft"><p>Primero creá un contrato en <a href="#contratos">Contratos y órdenes</a>.</p></div>';
@@ -501,34 +521,55 @@ function generalCalc(o, g) {
   // avance físico por ítem: la mayor cantidad medida entre los contratos que lo incluyen
   const medido = hasta => { const m = {}; for (const c of o.contratos) { const xs = o.certificados.filter(x => x.contrato === c.id && x.fecha <= hasta).sort((a, b) => a.n - b.n); const u = xs[xs.length - 1]; if (u) for (const [k, v] of Object.entries(u.medicion)) m[k] = Math.max(m[k] || 0, v); } return m; };
   const mA = medido(g.hasta), mP = prevG ? medido(prevG.hasta) : {};
-  const rubros = P.porRubro.map(x => { const acum = sum(x.rows.map(r => Math.min(mA[r.it.cod] || 0, r.it.q || 0) * r.pu)), ant = sum(x.rows.map(r => Math.min(mP[r.it.cod] || 0, r.it.q || 0) * r.pu)); return {r:x.r, total:x.total, ant, acum, act:acum - ant}; });
-  const aPagar = sum(contratos.map(x => x.total)), hon = sum(contratos.map(x => x.sub + x.red)) * (g.honorarios || 0);
-  return {g, contratos, rubros, total:P.total, avAcum:sum(rubros.map(r => r.acum)), avAnt:sum(rubros.map(r => r.ant)), aPagar, hon, totalPagar:aPagar + hon};
+  // al comitente: precio de presupuesto × índice del estudio (ítem › rubro › general)
+  const lineas = r => { const q = r.it.q || 0, k = coefCliente(o, r.it), pu = r.pu * k, antQ = Math.min(mP[r.it.cod] || 0, q), acumQ = Math.min(mA[r.it.cod] || 0, q);
+    return {r, q, k, pu, antQ, acumQ, actQ:acumQ - antQ, total:pu * q, base:r.pu * q, ant:antQ * pu, acum:acumQ * pu, act:(acumQ - antQ) * pu}; };
+  const rubros = P.porRubro.map(x => { const ls = x.rows.map(lineas); return {r:x.r, ls, base:x.total, total:sum(ls.map(l => l.total)), ant:sum(ls.map(l => l.ant)), acum:sum(ls.map(l => l.acum)), act:sum(ls.map(l => l.act))}; });
+  const total = sum(rubros.map(r => r.total)), avAcum = sum(rubros.map(r => r.acum)), avAnt = sum(rubros.map(r => r.ant)), periodo = avAcum - avAnt;
+  const act = periodo * (g.actualizacion || 0), hon = (periodo + act) * (g.honorarios || 0), totalCliente = periodo + act + hon;
+  const aPagar = sum(contratos.map(x => x.total)), costo = sum(contratos.map(x => x.sub + x.red));
+  return {g, contratos, rubros, base:P.total, total, avAcum, avAnt, periodo, act, hon, totalCliente, aPagar, costo, dif:periodo + act - costo};
 }
 views.general = () => {
   const o = O(); o.generales ||= generalesDesde(o);
-  if (!o.generales.length) return head('Certificado general', 'Consolida en un solo documento para el comitente todos los certificados de contratistas y subcontratistas de un período.', '<button class="brick" data-act="newGeneral" type="button">Nuevo certificado general</button>') + '<div class="panel soft"><p>Todavía no hay certificados generales en esta obra.</p></div>';
+  const intro = 'Lo que se le certifica al comitente: avance medido a precios del presupuesto, ajustados por el índice del estudio (general, por rubro o por ítem). Los pagos a contratistas quedan como control interno y no se imprimen.';
+  if (!o.generales.length) return head('Certificado general', intro, '<button class="brick" data-act="newGeneral" type="button">Nuevo certificado general</button>') + '<div class="panel soft"><p>Todavía no hay certificados generales en esta obra.</p></div>';
   const sel = o.generales.find(x => x.n === S.ui.gen) || o.generales[o.generales.length - 1], gi = o.generales.indexOf(sel), x = generalCalc(o, sel), G = (...k) => P_('generales', gi, ...k);
-  return head('Certificado general', 'Consolida para el comitente los certificados de todos los contratos y subcontratos emitidos en el período, y el avance de obra por rubro a precios de presupuesto.', `<button class="brick" data-act="newGeneral" type="button">Nuevo certificado general</button>`) +
-  `<div class="scroll"><table><thead><tr><th>N°</th><th>Período</th><th class="n">Certificados incluidos</th><th class="n">A pagar a contratistas</th><th class="n">Avance de obra acum.</th></tr></thead><tbody>
-  ${o.generales.map(g => { const y = generalCalc(o, g); return `<tr class="click ${g === sel ? 'sel' : ''}" data-gen="${g.n}"><td>${String(g.n).padStart(2, '0')}</td><td>${fDate(g.desde)} al ${fDate(g.hasta)}</td><td class="n">${sum(y.contratos.map(c => c.per.length))}</td><td class="n">${money(y.totalPagar)}</td><td class="n">${pct(y.total ? y.avAcum / y.total : 0)}</td></tr>`; }).join('')}</tbody></table></div>
+  const K = o.indCliente, mapR = P_('indCliente', 'rubros'), mapI = P_('indCliente', 'items');
+  return head('Certificado general', intro, `<button class="brick" data-act="newGeneral" type="button">Nuevo certificado general</button>`) +
+  `<div class="scroll"><table><thead><tr><th>N°</th><th>Período</th><th class="n">Al comitente</th><th class="n">Contratistas (cert. + act.)</th><th class="n">Diferencia</th><th class="n">Avance acum.</th></tr></thead><tbody>
+  ${o.generales.map(g => { const y = generalCalc(o, g); return `<tr class="click ${g === sel ? 'sel' : ''}" data-gen="${g.n}"><td>${String(g.n).padStart(2, '0')}</td><td>${fDate(g.desde)} al ${fDate(g.hasta)}</td><td class="n"><b>${money(y.totalCliente)}</b></td><td class="n">${money(y.costo)}</td><td class="n">${money(y.dif)}</td><td class="n">${pct(y.total ? y.avAcum / y.total : 0)}</td></tr>`; }).join('')}</tbody></table></div>
   <div class="head" style="margin:18px 0 8px"><h2 style="margin:0">Certificado general N° ${String(sel.n).padStart(2, '0')}</h2><div class="tools"><button data-doc="general" data-id="${sel.n}">Imprimir certificado general</button></div></div>
-  <div class="grid-f" style="max-width:720px"><label class="f">Desde<input type="date" data-set="${G('desde')}" data-t="text" value="${esc(sel.desde)}"></label><label class="f">Hasta<input type="date" data-set="${G('hasta')}" data-t="text" value="${esc(sel.hasta)}"></label><label class="f">Honorarios de dirección (%)${numIn(G('honorarios'), sel.honorarios, 'pct')}</label></div>
-  ${generalTablas(x)}`;
-};
-function generalTablas(x) {
-  return `<h3 style="margin-top:14px">Contratos y subcontratos del período</h3><div class="scroll"><table><thead><tr><th>Contratista</th><th>Contrato</th><th>Cert. N°</th><th class="n">Monto contrato</th><th class="n">Certificado período</th><th class="n">Actualización</th><th class="n">Fondo reparo</th><th class="n">Desc. anticipo</th><th class="n">A pagar</th><th class="n">Avance acum.</th></tr></thead><tbody>
+  <div class="grid-f" style="max-width:900px"><label class="f">Desde<input type="date" data-set="${G('desde')}" data-t="text" value="${esc(sel.desde)}"></label><label class="f">Hasta<input type="date" data-set="${G('hasta')}" data-t="text" value="${esc(sel.hasta)}"></label><label class="f">Actualización (%)${numIn(G('actualizacion'), sel.actualizacion, 'pct')}</label><label class="f">Honorarios de dirección (%)${numIn(G('honorarios'), sel.honorarios, 'pct')}</label></div>
+  <section class="panel"><h3>Índices de ajuste al comitente</h3><p class="small mute">Multiplican los precios del presupuesto en todos los certificados generales de esta obra. 1 = sin ajuste, 1,12 = 12 % más. El índice de un ítem manda sobre el del rubro, y el del rubro sobre el general. Vacío toma el de arriba.</p>
+  <label class="f" style="max-width:260px">Índice general${numIn(P_('indCliente', 'general'), K.general ?? 1)}</label>
+  <div class="scroll"><table><thead><tr><th>Rubro</th><th class="n">Presupuesto base</th><th class="n">Índice</th><th class="n">Al comitente</th><th></th></tr></thead><tbody>
+  ${x.rubros.map(r => `<tr><td>${esc(r.r.cod)}. ${esc(r.r.nombre)}</td><td class="n">${money(r.base)}</td><td class="n">${coefIn(mapR, r.r.cod, K.rubros?.[r.r.cod], K.general ?? 1)}</td><td class="n">${money(r.total)}</td><td class="small mute">${r.ls.some(l => K.items?.[l.r.it.cod] != null) ? 'con ítems ajustados' : coefTxt(K.rubros?.[r.r.cod] ?? K.general ?? 1)}</td></tr>`).join('')}
+  <tr class="tot"><td>Total obra</td><td class="n">${money(x.base)}</td><td></td><td class="n">${money(x.total)}</td><td class="small">${coefTxt(x.base ? x.total / x.base : 1)}</td></tr></tbody></table></div>
+  <details style="margin-top:10px"><summary>Índice por ítem</summary><div class="scroll" style="max-height:50vh"><table><thead><tr><th>N°</th><th>Ítem</th><th class="n">P.U. presupuesto</th><th class="n">Índice</th><th class="n">P.U. comitente</th></tr></thead><tbody>
+  ${x.rubros.map(r => `<tr class="rub"><td>${esc(r.r.cod)}</td><td colspan="4">${esc(r.r.nombre)}</td></tr>` + r.ls.map(l => `<tr><td>${esc(l.r.it.cod)}</td><td>${esc(l.r.it.desc)}</td><td class="n">${money2(l.r.pu)}</td><td class="n">${coefIn(mapI, l.r.it.cod, K.items?.[l.r.it.cod], K.rubros?.[r.r.cod] ?? K.general ?? 1)}</td><td class="n">${money2(l.pu)}</td></tr>`).join('')).join('')}
+  </tbody></table></div></details></section>
+  ${generalTablas(x)}
+  <h3 style="margin-top:18px">Control interno: contratos y subcontratos del período <span class="tag">no se imprime</span></h3><div class="scroll"><table><thead><tr><th>Contratista</th><th>Contrato</th><th>Cert. N°</th><th class="n">Monto contrato</th><th class="n">Certificado período</th><th class="n">Actualización</th><th class="n">Fondo reparo</th><th class="n">Desc. anticipo</th><th class="n">A pagar</th><th class="n">Avance acum.</th></tr></thead><tbody>
   ${x.contratos.map(c => `<tr><td>${esc(c.c.contratista)}</td><td>${esc(c.c.nombre)}</td><td>${c.per.map(p => String(p.cert.n).padStart(2, '0')).join(', ') || '—'}</td><td class="n">${money(c.monto)}</td><td class="n">${money(c.sub)}</td><td class="n">${c.red ? money(c.red) : ''}</td><td class="n">${money(c.fondo)}</td><td class="n">${c.anticipo ? money(c.anticipo) : ''}</td><td class="n"><b>${money(c.total)}</b></td><td class="n">${pct(c.monto ? c.acum / c.monto : 0)}</td></tr>`).join('')}
   <tr class="tot"><td colspan="4">Total contratistas</td><td class="n">${money(sum(x.contratos.map(c => c.sub)))}</td><td class="n">${money(sum(x.contratos.map(c => c.red)))}</td><td class="n">${money(sum(x.contratos.map(c => c.fondo)))}</td><td class="n">${money(sum(x.contratos.map(c => c.anticipo)))}</td><td class="n">${money(x.aPagar)}</td><td></td></tr>
-  ${x.hon ? `<tr><td colspan="8">Honorarios de dirección ${pct(x.g.honorarios, 1)} sobre lo certificado</td><td class="n">${money(x.hon)}</td><td></td></tr>` : ''}
-  <tr class="tot"><td colspan="8">Total a pagar en el período</td><td class="n">${money(x.totalPagar)}</td><td></td></tr></tbody></table></div>
-  <h3 style="margin-top:14px">Avance de obra por rubro (a precios de presupuesto)</h3><div class="scroll"><table><thead><tr><th>Rubro</th><th class="n">Presupuesto</th><th class="n">Anterior</th><th class="n">Período</th><th class="n">Acumulado</th><th class="n">% avance</th><th style="width:22%"></th></tr></thead><tbody>
-  ${x.rubros.map(r => `<tr><td>${esc(r.r.nombre)}</td><td class="n">${money(r.total)}</td><td class="n">${money(r.ant)}</td><td class="n">${r.act ? money(r.act) : ''}</td><td class="n">${money(r.acum)}</td><td class="n">${pct(r.total ? r.acum / r.total : 0)}</td><td><div style="background:var(--soft);height:10px"><div class="bar" style="width:${r.total ? Math.min(100, r.acum / r.total * 100) : 0}%"></div></div></td></tr>`).join('')}
-  <tr class="tot"><td>Total obra</td><td class="n">${money(x.total)}</td><td class="n">${money(x.avAnt)}</td><td class="n">${money(x.avAcum - x.avAnt)}</td><td class="n">${money(x.avAcum)}</td><td class="n">${pct(x.total ? x.avAcum / x.total : 0)}</td><td></td></tr></tbody></table></div>`;
+  <tr><td colspan="8">Certificado al comitente (sin honorarios) menos certificado de contratistas</td><td class="n"><b>${money(x.dif)}</b></td><td></td></tr></tbody></table></div>`;
+};
+function generalTablas(x, detalle) {
+  const fila = (r, cls) => `<tr class="${cls}"><td>${esc(r.r.cod)}</td><td>${esc(r.r.nombre)}</td><td class="n">${money(r.total)}</td><td class="n">${money(r.ant)}</td><td class="n">${r.act ? money(r.act) : ''}</td><td class="n">${money(r.acum)}</td><td class="n">${pct(r.total ? r.acum / r.total : 0)}</td></tr>`;
+  const item = l => `<tr><td>${esc(l.r.it.cod)}</td><td>${esc(l.r.it.desc)} <span class="mute small">${esc(l.r.it.u)} ${qty(l.q)} × ${money2(l.pu)}</span></td><td class="n">${money(l.total)}</td><td class="n">${l.ant ? money(l.ant) : ''}</td><td class="n">${l.act ? money(l.act) : ''}</td><td class="n">${l.acum ? money(l.acum) : ''}</td><td class="n">${pct(l.q ? l.acumQ / l.q : 0)}</td></tr>`;
+  return `<h3 style="margin-top:14px">Avance de obra ${detalle ? 'por ítem' : 'por rubro'}</h3><div class="scroll"><table><thead><tr><th>N°</th><th>${detalle ? 'Rubro / ítem' : 'Rubro'}</th><th class="n">Presupuesto</th><th class="n">Anterior</th><th class="n">Este certificado</th><th class="n">Acumulado</th><th class="n">% avance</th></tr></thead><tbody>
+  ${x.rubros.map(r => fila(r, detalle ? 'rub' : '') + (detalle ? r.ls.filter(l => l.acum).map(item).join('') : '')).join('')}
+  <tr class="tot"><td></td><td>Total obra</td><td class="n">${money(x.total)}</td><td class="n">${money(x.avAnt)}</td><td class="n">${money(x.periodo)}</td><td class="n">${money(x.avAcum)}</td><td class="n">${pct(x.total ? x.avAcum / x.total : 0)}</td></tr></tbody></table></div>
+  <div class="scroll" style="margin-top:12px;max-width:640px;margin-left:auto"><table><tbody>
+  <tr><td>Certificado del período</td><td class="n">${money(x.periodo)}</td></tr>
+  ${x.act ? `<tr><td>Actualización ${pct(x.g.actualizacion, 2)}</td><td class="n">${money(x.act)}</td></tr>` : ''}
+  ${x.hon ? `<tr><td>Honorarios de dirección ${pct(x.g.honorarios, 1)}</td><td class="n">${money(x.hon)}</td></tr>` : ''}
+  <tr class="tot"><td>Total del certificado (sin IVA)</td><td class="n">${money(x.totalCliente)}</td></tr></tbody></table></div>`;
 }
 const docGeneral = (o, n) => { const g = o.generales.find(y => y.n === +n); const x = generalCalc(o, g);
   return rotulo(o, `Certificado general N° ${String(g.n).padStart(2, '0')}`, `Período ${fDate(g.desde)} al ${fDate(g.hasta)}`) + `<h1>Certificado general de obra N° ${String(g.n).padStart(2, '0')}</h1>
-  <p>Resumen de los certificados de contratistas y subcontratistas emitidos entre el ${fDate(g.desde)} y el ${fDate(g.hasta)}, y avance de obra acumulado a esa fecha.</p>${generalTablas(x)}
+  <p>Trabajos ejecutados y medidos entre el ${fDate(g.desde)} y el ${fDate(g.hasta)}, con el avance de obra acumulado a esa fecha.</p>${generalTablas(x, true)}
   <div class="firmas"><div>Dirección técnica</div><div>Conformidad del comitente</div></div>`; };
 function pie(x, ci) {
   const ed = x.ultimo && !x.contrato.redet?.activa;
@@ -699,8 +740,15 @@ function setPath(path, raw, t) {
 const main = $('#main');
 main.addEventListener('change', e => {
   const el = e.target;
+  const fz = (el.dataset.set || '').match(/contratos\.(\d+)\.indice$/) || (el.dataset.act === 'coef' && (el.dataset.map || '').match(/contratos\.(\d+)\.indItems$/));
+  if (fz) congelarPrecios(O(), O().contratos[+fz[1]]);
   if (el.dataset.set) { snapshot(); setPath(el.dataset.set, el.value, el.dataset.t || (el.tagName === 'SELECT' ? 'text' : el.classList.contains('num') ? 'num' : 'text')); return commit(); }
   const a = el.dataset.act, o = O();
+  if (a === 'coef') {
+    snapshot(); const ks = el.dataset.map.split('.'); let m = S; for (const k of ks) m = m[k] ??= {};
+    const v = parseNum(el.value); if (el.value.trim() === '' || !(v > 0)) delete m[el.dataset.cod]; else m[el.dataset.cod] = v;
+    return commit();
+  }
   if (a === 'medir' || a === 'medirPct') {
     snapshot(); const c = o.certificados[+el.dataset.ci];
     const v = a === 'medir' ? +el.dataset.ant + parseNum(el.value) : parseNum(el.value) / 100 * +el.dataset.q;
@@ -753,7 +801,7 @@ main.addEventListener('click', e => {
   else if (a === 'addItem') { snapshot(); const r = o.rubros[o.rubros.length - 1] || (o.rubros.push({cod:'1', nombre:'General'}), o.rubros[0]); const n = o.items.filter(i => i.rubro === r.cod).length + 1; o.items.push({cod:`${r.cod}.${n}`, rubro:r.cod, desc:'Nuevo ítem', u:'m2', q:1, apu:null, pumat:0, pumo:0, plan:Array(o.semanas).fill(0)}); commit(); toast(`Ítem ${r.cod}.${n} agregado al rubro ${r.nombre}.`); }
   else if (a === 'csv') { const P = presu(o); const t = ['N°;Rubro;Ítem;Unidad;Cantidad;PU material;PU mano de obra;Parcial', ...P.rows.map(r => [r.it.cod, o.rubros.find(x => x.cod === r.it.rubro)?.nombre, r.it.desc, r.it.u, inNum(r.it.q), inNum(Math.round(r.pumat * 100) / 100), inNum(Math.round(r.pumo * 100) / 100), inNum(Math.round(r.parc))].join(';'))].join('\n');
     navigator.clipboard?.writeText(t).then(() => toast('Presupuesto copiado como CSV (separador ;).'), () => toast('No se pudo copiar.')); }
-  else if (a === 'newContrato') { snapshot(); const id = 'C' + (o.contratos.length + 1); o.contratos.push({id, nombre:`Subcontrato ${o.contratos.length + 1}`, contratista:'A designar', cuit:'', tipo:'MATMO', rubros:[], fondoReparo:0.05, anticipo:0.2, plazoDias:30, fecha:today(), modalidad:'Unidad de medida', pago:'Certificados quincenales por avance medido.', redet:{activa:false, base:today().slice(0, 7)}}); S.ui.contrato = id; commit(); }
+  else if (a === 'newContrato') { snapshot(); const id = 'C' + (o.contratos.length + 1); o.contratos.push({id, nombre:`Subcontrato ${o.contratos.length + 1}`, contratista:'A designar', cuit:'', tipo:'MATMO', rubros:[], fondoReparo:0.05, anticipo:0.2, indice:1, indItems:{}, plazoDias:30, fecha:today(), modalidad:'Unidad de medida', pago:'Certificados quincenales por avance medido.', redet:{activa:false, base:today().slice(0, 7)}}); S.ui.contrato = id; commit(); }
   else if (a === 'newOrden') { snapshot(); const c = o.contratos.find(x => x.id === S.ui.contrato) || o.contratos[0]; o.ordenes.push({n:o.ordenes.length + 1, contrato:c.id, fecha:today(), titulo:'Nueva orden de trabajo', items:[], plazoDias:15, obs:''}); commit(); }
   else if (a === 'newCert') { const c = o.contratos.find(x => x.id === S.ui.contrato) || o.contratos[0]; const ch = o.certificados.filter(x => x.contrato === c.id).sort((p, q) => p.n - q.n); const last = ch[ch.length - 1];
     snapshot(); const n = last ? last.n + 1 : 0; o.certificados.push({n, contrato:c.id, fecha:last ? addDays(last.fecha, 14) : today(), medicion:{...(last?.medicion || {})}, precios:{...(last?.precios || {})}, actualizacion:0}); S.ui.cert = n; commit(); toast(`Certificado N° ${String(n).padStart(2, '0')} creado a partir del acumulado anterior.`); }
@@ -770,7 +818,7 @@ $('#menuBtn').addEventListener('click', () => {
 $('#modal').addEventListener('click', e => {
   const k = e.target.dataset?.m; if (e.target.id === 'modal' || k === 'close') { $('#modal').hidden = true; return; } if (!k || k === 'imp') return;
   const o = O();
-  if (k === 'new') { snapshot(); const id = 'o' + Date.now().toString(36); S.obras.push({id, nombre:'Obra nueva', etapa:'', comitente:'', ubicacion:'San Miguel de Tucumán', sup:0, fechaPresu:today(), inicio:today(), semanas:12, rubros:[{cod:'1', nombre:'Trabajos preliminares'}], items:[], contratos:[], certificados:[], ordenes:[], generales:[], compras:{}, gastos:{}, specs:{}, obs:['Los precios no incluyen IVA.']}); S.obraId = id; location.hash = 'presupuesto'; }
+  if (k === 'new') { snapshot(); const id = 'o' + Date.now().toString(36); S.obras.push({id, nombre:'Obra nueva', etapa:'', comitente:'', ubicacion:'San Miguel de Tucumán', sup:0, fechaPresu:today(), inicio:today(), semanas:12, rubros:[{cod:'1', nombre:'Trabajos preliminares'}], items:[], contratos:[], certificados:[], ordenes:[], generales:[], indCliente:{general:1, rubros:{}, items:{}}, compras:{}, gastos:{}, specs:{}, obs:['Los precios no incluyen IVA.']}); S.obraId = id; location.hash = 'presupuesto'; }
   if (k === 'dup') { snapshot(); const c = JSON.parse(JSON.stringify(o)); c.id = 'o' + Date.now().toString(36); c.nombre += ' (copia)'; c.certificados = []; c.generales = []; S.obras.push(c); S.obraId = c.id; }
   if (k === 'exp') { try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(S, null, 1)], {type:'application/json'})); a.download = `presupuesto-obra-${today()}.json`; a.click(); } catch (err) { toast('La descarga no está disponible en esta vista previa.'); } }
   if (k === 'reset') { snapshot(); S = migrar(fromSeed()); toast('Datos restablecidos desde las planillas. Podés deshacer.'); }
