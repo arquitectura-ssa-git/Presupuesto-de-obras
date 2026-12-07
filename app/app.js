@@ -236,10 +236,10 @@ function alertas(o = O()) {
 /* ---------- Vistas ---------- */
 const views = {};
 let observers = [];
-function rotulo(o, titulo, extra = '') {
+function rotulo(o, titulo, extra = '', sinComitente = false) {
   return `<div class="rotulo"><div><span class="k">Obra</span><span class="t">${esc(o.nombre)}</span><br>${esc(o.ubicacion)}${o.etapa ? ' · ' + esc(o.etapa) : ''}</div>
   <div><span class="k">Documento</span><b>${esc(titulo)}</b>${extra ? '<br>' + extra : ''}</div>
-  <div><span class="k">Comitente</span>${esc(o.comitente)}<br><span class="k">Fecha</span>${fDate(today())}</div></div>`;
+  <div>${sinComitente ? '' : `<span class="k">Comitente</span>${esc(o.comitente)}<br>`}<span class="k">Fecha</span>${fDate(today())}</div></div>`;
 }
 function head(t, sub, tools = '') { return `<div class="head"><div><h1>${t}</h1>${sub ? `<p class="sub">${sub}</p>` : ''}</div><div class="tools no-print">${tools}</div></div>`; }
 const P_ = (...k) => ['obras', OI(), ...k].join('.');
@@ -545,7 +545,7 @@ docs.orden = (o, k) => { const x = o.ordenes[+k], c = o.contratos.find(y => y.id
   <table><thead><tr><th>N°</th><th>Ítem</th><th>U.</th><th class="n">Cantidad contrato</th></tr></thead><tbody>${its.map(i => `<tr><td>${esc(i.cod)}</td><td>${esc(i.desc)}</td><td>${esc(i.u)}</td><td class="n">${qty(i.q)}</td></tr>`).join('')}</tbody></table>
   <h2>Indicaciones</h2><p>${esc(x.obs || '—')}</p><p class="small">Los trabajos se ejecutarán según pliego de especificaciones técnicas y planos vigentes. Cualquier trabajo adicional requiere orden escrita.</p><div class="firmas"><div>Dirección técnica</div><div>Recibí conforme – contratista</div></div>`; };
 docs.pliego = o => { const cfg = S.ui.pliego || {rubros:o.rubros.map(r => r.cod)}; const rs = o.rubros.filter(r => cfg.rubros.includes(r.cod));
-  return rotulo(o, 'Pliego resumido para cotización', `Cierre: ${fDate(cfg.cierre)}`) + `<h1>Pedido de cotización</h1>
+  return rotulo(o, 'Pliego resumido para cotización', `Cierre: ${fDate(cfg.cierre)}`, true) + `<h1>Pedido de cotización</h1>
   <p>Se solicita cotización de ${rs.length === 1 ? 'el rubro' : 'los rubros'} ${esc(rs.map(r => r.nombre).join(', '))} para la obra ${esc(o.nombre)} (${esc(o.ubicacion)}). Las cantidades son de referencia: el oferente debe verificarlas sobre planos.</p>
   <h2>1. Condiciones de la cotización</h2><ul><li>Presentar la oferta antes del ${fDate(cfg.cierre)}, con precios unitarios sin IVA, discriminando materiales y mano de obra.</li><li>Plazo de obra estimado: ${esc(plazoTxt({plazoDias:cfg.plazo, plazoU:cfg.plazoU}))}.</li><li>Certificación quincenal por avance medido; fondo de reparo del 5 % sobre cada certificado.</li><li>Mantenimiento de oferta: 30 días.</li><li>Adjuntar constancias de ART, seguro de vida, inscripción IERIC y referencias de obras similares.</li></ul>
   <h2>2. Especificaciones técnicas</h2>${specIntro(o).split('\n').map(x => x.trim()).filter(Boolean).map(x => `<p class="clausula">${esc(x)}</p>`).join('')}${rs.filter(r => specRubro(o, r)).length ? `<h3 style="margin-top:10px">Observaciones por rubro</h3>${rs.filter(r => specRubro(o, r)).map(r => `<p class="clausula"><b>${esc(r.cod)}. ${esc(r.nombre)}:</b> ${esc(specRubro(o, r))}</p>`).join('')}` : ''}
