@@ -418,6 +418,16 @@ views.apu = () => {
 };
 
 const apuNom = sel => { const a = sel == null || sel === '' ? null : S.apus.find(x => String(x.id) === String(sel)); return a ? `${a.id} · ${a.desc}` : 'Precio manual'; };
+const borrarItem = (it, bloq) => bloq ? '' : ` <button type="button" class="ghost xs" data-act="delItem" data-cod="${esc(it.cod)}" title="Eliminar ítem ${esc(it.cod)}" aria-label="Eliminar ítem ${esc(it.cod)}">×</button>`;
+function eliminarItem(o, cod) {
+  const it = o.items.find(i => i.cod === cod); if (!it) return;
+  const cert = o.certificados.filter(c => c.medicion?.[cod]);
+  if (cert.length) return toast(`El ítem ${cod} ya tiene avance certificado (${cert.length} certificado${cert.length > 1 ? 's' : ''}): no se puede eliminar. Podés dejar su cómputo en lo ya certificado.`);
+  snapshot(); o.items.splice(o.items.indexOf(it), 1);
+  delete o.gastos[cod]; delete o.indCliente?.items?.[cod]; o.contratos.forEach(c => delete c.indItems?.[cod]);
+  o.ordenes?.forEach(t => { t.items = (t.items || []).filter(x => x !== cod); });
+  commit(); toast(`Ítem ${cod} eliminado: ${it.desc}. Podés deshacer.`);
+}
 views.presupuesto = () => {
   const o = O(), P = presu(o), oi = OI(), hasG = Object.keys(o.gastos).length > 0, L = !!o.bloqueo, dis = L ? 'disabled' : '';
   const libre = L ? presu(o, true).base.total : 0, PB = P.base, CL = S.ui.vistaP === 'cliente';
@@ -431,7 +441,7 @@ views.presupuesto = () => {
   ${CL ? clienteTabla(o, P) : `<div class="scroll" style="max-height:70vh"><table><thead><tr><th>N°</th><th>Ítem</th><th>U.</th><th class="n">Cómputo</th><th>Análisis</th><th class="n">P.U. material</th><th class="n">P.U. mano de obra</th><th class="n">Parcial</th><th class="n">Incid.</th>${hasG ? '<th class="n">Gasto real</th><th class="n">Desvío</th>' : ''}</tr></thead><tbody>
   ${PB.porRubro.map(g => `<tr class="rub"><td>${esc(g.r.cod)}</td><td colspan="6">${esc(g.r.nombre)}</td><td class="n">${money(g.total)}</td><td class="n">${pct(PB.total ? g.total / PB.total : 0)}</td>${hasG ? '<td></td><td></td>' : ''}</tr>` +
     g.rows.map(r => { const i = o.items.indexOf(r.it), gs = o.gastos[r.it.cod], gr = gs ? (gs.mat || 0) + (gs.mo || 0) : 0;
-      return `<tr><td>${esc(r.it.cod)}</td><td><input class="txt" data-set="${P_('items', i, 'desc')}" value="${esc(r.it.desc)}" ${dis}>${r.it.nota ? `<span class="tag warn" title="${esc(r.it.nota)}">ampliado</span>` : ''}</td><td>${esc(r.it.u)}</td>
+      return `<tr><td style="white-space:nowrap">${esc(r.it.cod)}${borrarItem(r.it, L)}</td><td><input class="txt" data-set="${P_('items', i, 'desc')}" value="${esc(r.it.desc)}" ${dis}>${r.it.nota ? `<span class="tag warn" title="${esc(r.it.nota)}">ampliado</span>` : ''}</td><td>${esc(r.it.u)}</td>
       <td class="n">${numIn(P_('items', i, 'q'), r.it.q, 'num', dis)}</td><td><button type="button" class="ghost pickbtn" data-act="pickApu" data-path="${P_('items', i, 'apu')}" title="${esc(apuNom(r.it.apu))}" ${dis}>${esc(apuNom(r.it.apu))}</button></td>
       <td class="n">${r.desdeApu || L ? money2(r.pumat) : numIn(P_('items', i, 'pumat'), r.it.pumat)}</td><td class="n">${r.desdeApu || L ? money2(r.pumo) : numIn(P_('items', i, 'pumo'), r.it.pumo)}</td>
       <td class="n">${money(r.parc)}</td><td class="n">${pct(PB.total ? r.parc / PB.total : 0, 2)}</td>
@@ -486,7 +496,7 @@ function adicionalesHtml(o, P, apuOpts) {
     <span class="small mute">Pedido el ${fDate(a.fecha)}${a.aprobado ? ` · <span class="tag ok">aprobado el ${fDate(a.aprobado)}</span>` : ' · <span class="tag warn">a aprobar</span>'}</span></div>
     <div class="tools">${a.aprobado ? '' : `<button class="ghost" data-act="addAdicItem" data-n="${a.n}" type="button">Agregar ítem</button>`}<button class="ghost" data-doc="adicional" data-id="${a.n}">Imprimir adicional</button><button class="${a.aprobado ? 'ghost' : ''}" data-act="aprobarAdic" data-n="${a.n}" type="button">${a.aprobado ? 'Reabrir' : 'Aprobar adicional'}</button></div></div>
     ${rows.length ? `<div class="scroll"><table><thead><tr><th>N°</th><th>Ítem</th><th>Rubro</th><th>U.</th><th class="n">Cómputo</th><th>Análisis</th><th class="n">P.U. material</th><th class="n">P.U. mano de obra</th><th class="n">Parcial</th></tr></thead><tbody>
-    ${rows.map(r => { const i = o.items.indexOf(r.it); return `<tr><td>${esc(r.it.cod)}</td><td><input class="txt" data-set="${P_('items', i, 'desc')}" value="${esc(r.it.desc)}" ${dis}></td><td><select data-set="${P_('items', i, 'rubro')}" data-t="text" style="max-width:150px" ${dis}>${rubOpts(r.it.rubro)}</select></td><td><input class="txt" style="width:4em" data-set="${P_('items', i, 'u')}" value="${esc(r.it.u)}" ${dis}></td>
+    ${rows.map(r => { const i = o.items.indexOf(r.it); return `<tr><td style="white-space:nowrap">${esc(r.it.cod)}${borrarItem(r.it, !!dis)}</td><td><input class="txt" data-set="${P_('items', i, 'desc')}" value="${esc(r.it.desc)}" ${dis}></td><td><select data-set="${P_('items', i, 'rubro')}" data-t="text" style="max-width:150px" ${dis}>${rubOpts(r.it.rubro)}</select></td><td><input class="txt" style="width:4em" data-set="${P_('items', i, 'u')}" value="${esc(r.it.u)}" ${dis}></td>
       <td class="n">${numIn(P_('items', i, 'q'), r.it.q, 'num', dis)}</td><td><button type="button" class="ghost pickbtn" data-act="pickApu" data-path="${P_('items', i, 'apu')}" title="${esc(apuNom(r.it.apu))}" ${dis}>${esc(apuNom(r.it.apu))}</button></td>
       <td class="n">${r.desdeApu || a.aprobado ? money2(r.pumat) : numIn(P_('items', i, 'pumat'), r.it.pumat)}</td><td class="n">${r.desdeApu || a.aprobado ? money2(r.pumo) : numIn(P_('items', i, 'pumo'), r.it.pumo)}</td><td class="n">${money(r.parc)}</td></tr>`; }).join('')}
     <tr class="tot"><td></td><td colspan="7">Total adicional N° ${String(a.n).padStart(2, '0')} sin IVA</td><td class="n">${money(total)}</td></tr></tbody></table></div>` : '<p class="mute">Sin ítems todavía.</p>'}</section>`; }).join('')}
@@ -1226,6 +1236,7 @@ main.addEventListener('click', e => {
   else if (a === 'xlsx') { const d = S.ui.doc; if (xlsx[d.type]) xlsx[d.type](o, d.id); else { const el = $('.doc'), t = (el.querySelector('h1')?.innerText || d.type).replace(/[\\/:*?"<>|]/g, '').trim(); xlsxDesdeDoc(el, `${t} - ${o.nombre.replace(/[\\/:*?"<>|]/g, '')}.xlsx`.slice(0, 120)); } }
   else if (a === 'plantilla') xlsx.plantilla();
   else if (a === 'pickApu') buscarApuItem(b.dataset.path);
+  else if (a === 'delItem') eliminarItem(o, b.dataset.cod);
   else if (a === 'pickLinea') buscarLinea(+b.dataset.k, b.dataset.s);
   else if (a === 'fPend') { S.ui.fPend = b.dataset.v; queueRender(); }
   else if (a === 'aprobPend' || a === 'rechPend') { snapshot(); const x = pendDe(b.dataset.t2, b.dataset.cod); if (a === 'aprobPend') aprobarPrecio(x); else rechazarPrecio(x, b.dataset.t2); commit(); }
