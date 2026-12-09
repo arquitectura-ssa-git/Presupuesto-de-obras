@@ -422,7 +422,7 @@ views.presupuesto = () => {
   const libre = L ? presu(o, true).base.total : 0, PB = P.base, CL = S.ui.vistaP === 'cliente';
   const apuOpts = sel => { const a = sel == null ? null : S.apus.find(x => String(x.id) === String(sel)); return `<option value="">Precio manual</option>${a ? `<option value="${esc(a.id)}" selected>APU ${esc(a.id)} · ${esc(a.desc.slice(0, 40))}</option>` : ''}`; };
   return head('Cómputo y presupuesto', `${o.items.length} ítems en ${P.porRubro.length} rubros. Los precios vienen del análisis vinculado o se cargan a mano (materiales y mano de obra por separado).`,
-    `<button data-doc="presupuesto" data-id="${CL ? 'cliente' : ''}">${CL ? 'Imprimir presupuesto al comitente' : 'Imprimir presupuesto'}</button><button class="ghost" data-act="csv" type="button">Copiar CSV</button>${L ? '' : '<button class="ghost" data-act="addItem" type="button">Agregar ítem</button>'}<button class="${L ? 'brick' : 'ghost'}" data-act="bloqueo" type="button" aria-pressed="${L}">${L ? '🔒 Desbloquear presupuesto' : 'Bloquear presupuesto'}</button>`) +
+    `<button data-doc="presupuesto" data-id="${CL ? 'cliente' : ''}">${CL ? 'Imprimir presupuesto al comitente' : 'Imprimir presupuesto'}</button><button class="ghost" data-act="csv" type="button">Copiar CSV</button>${L ? '' : '<button class="ghost" data-act="addItem" type="button">Agregar ítem</button>'}<label class="btn ghost" title="Excel (.xlsx) o CSV con descripción, unidad y cantidad">Importar cómputo (Excel)<input type="file" accept=".xlsx,.csv,.txt,.xls,.pdf" data-act="impComputo" hidden></label><button class="ghost" data-act="plantilla" type="button">Plantilla Excel</button><button class="${L ? 'brick' : 'ghost'}" data-act="bloqueo" type="button" aria-pressed="${L}">${L ? '🔒 Desbloquear presupuesto' : 'Bloquear presupuesto'}</button>`) +
   (L ? `<div class="panel soft" style="margin-bottom:12px"><b>Presupuesto bloqueado el ${fDate(o.bloqueo.fecha)} por ${money(o.bloqueo.total)} sin IVA.</b> Los cambios de precios en insumos, jornales o análisis no lo modifican, y no se pueden editar cantidades ni precios. Contratos, certificados y curva usan estos precios.${Math.abs(libre - PB.total) > 1 ? ` <span class="small">Con los precios actuales el base daría ${money(libre)} (${libre > PB.total ? '+' : ''}${pct(libre / PB.total - 1, 1)}).</span>` : ''}</div>` : '') +
   `<div class="grid-f"><label class="f">Obra<input class="txt" data-set="${P_('nombre')}" value="${esc(o.nombre)}"></label><label class="f">Comitente<input class="txt" data-set="${P_('comitente')}" value="${esc(o.comitente)}"></label>
    <label class="f">Ubicación<input class="txt" data-set="${P_('ubicacion')}" value="${esc(o.ubicacion)}"></label><label class="f">Superficie (m²)${numIn(P_('sup'), o.sup)}</label></div>
@@ -904,6 +904,139 @@ xlsx.pedido = o => { const prov = S.ui.prov || '', ref = today().replace(/-/g, '
     [{v:'Condiciones', s:'b'}], ['Entrega en obra, en horario a coordinar. Descarga a cargo del proveedor salvo acuerdo.'], ['Se aceptan marcas equivalentes previa consulta.'], ['Facturar a nombre que se indicará al confirmar el pedido.']);
   return descargarXlsx(`Pedido de materiales ${ref}${prov ? ' - ' + prov : ''}.xlsx`, 'Pedido', R, [6, 46, 11, 7, 12, 16, 15, 16, 26]); };
 
+/* ---------- Importar cómputo desde Excel o CSV ---------- */
+async function unzip(buf) { // lector ZIP mínimo (sin cifrado), descomprime con DecompressionStream
+  const dv = new DataView(buf), u8 = new Uint8Array(buf), dec = new TextDecoder(); let e = buf.byteLength - 22;
+  while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--; if (e < 0) throw new Error('el archivo no es un Excel .xlsx válido');
+  const n = dv.getUint16(e + 10, true); let p = dv.getUint32(e + 16, true); const out = {};
+  for (let i = 0; i < n; i++) {
+    const met = dv.getUint16(p + 10, true), cs = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), off = dv.getUint32(p + 42, true);
+    const name = dec.decode(u8.subarray(p + 46, p + 46 + nl)); p += 46 + nl + xl + cl;
+    const d0 = off + 30 + dv.getUint16(off + 26, true) + dv.getUint16(off + 28, true), raw = u8.subarray(d0, d0 + cs);
+    out[name] = async () => met === 0 ? dec.decode(raw) : dec.decode(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+  }
+  return out;
+}
+async function leerXlsx(buf) {
+  const z = await unzip(buf), X = s => new DOMParser().parseFromString(s, 'application/xml'), tag = (d, t) => [...d.getElementsByTagNameNS('*', t)];
+  const ss = z['xl/sharedStrings.xml'] ? tag(X(await z['xl/sharedStrings.xml']()), 'si').map(si => tag(si, 't').map(t => t.textContent).join('')) : [];
+  let hoja = 'xl/worksheets/sheet1.xml';
+  try { const wb = X(await z['xl/workbook.xml']()), rid = tag(wb, 'sheet')[0].getAttribute('r:id') || tag(wb, 'sheet')[0].getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id');
+    const rel = tag(X(await z['xl/_rels/workbook.xml.rels']()), 'Relationship').find(r => r.getAttribute('Id') === rid); if (rel) hoja = 'xl/' + rel.getAttribute('Target').replace(/^\/?xl\//, ''); } catch (err) {}
+  if (!z[hoja]) hoja = Object.keys(z).find(k => /^xl\/worksheets\/.*\.xml$/.test(k));
+  const rows = [];
+  for (const r of tag(X(await z[hoja]()), 'row')) { const fila = [];
+    for (const c of tag(r, 'c')) { const ref = c.getAttribute('r') || '', col = ref.replace(/\d+/g, '').split('').reduce((a, ch) => a * 26 + ch.charCodeAt(0) - 64, 0) - 1;
+      const t = c.getAttribute('t'), v = tag(c, 'v')[0]?.textContent;
+      fila[col < 0 ? fila.length : col] = t === 's' ? ss[+v] : t === 'inlineStr' ? tag(c, 't').map(x => x.textContent).join('') : t === 'str' || t === 'b' || t === 'e' ? v : v == null ? '' : +v; }
+    rows[(+r.getAttribute('r') || rows.length + 1) - 1] = fila; }
+  return Array.from(rows, f => Array.from(f || [], x => x ?? ''));
+}
+function leerCsv(t) {
+  const l1 = t.split('\n')[0], sep = [';', '\t', ','].sort((a, b) => l1.split(b).length - l1.split(a).length)[0], rows = []; let f = [], c = '', q = false;
+  for (let i = 0; i < t.length; i++) { const ch = t[i];
+    if (q) { if (ch === '"' && t[i + 1] === '"') { c += '"'; i++; } else if (ch === '"') q = false; else c += ch; }
+    else if (ch === '"') q = true; else if (ch === sep) { f.push(c); c = ''; } else if (ch === '\n') { f.push(c.replace(/\r$/, '')); rows.push(f); f = []; c = ''; } else c += ch; }
+  if (c || f.length) { f.push(c); rows.push(f); }
+  return rows;
+}
+const normU = u => { const x = String(u || '').toLowerCase().replace('²', '2').replace('³', '3').replace(/[\s.]/g, '');
+  return ({mts2:'m2', mt2:'m2', 'm^2':'m2', m:'ml', mts:'ml', mt:'ml', mlineal:'ml', un:'u', und:'u', unid:'u', unidad:'u', 'c/u':'u', cu:'u', pza:'u', global:'gl', gbl:'gl', glb:'gl', mts3:'m3', mt3:'m3', lts:'l', lt:'l'})[x] || x; };
+const numCel = v => typeof v === 'number' ? v : /^\s*-?[\d.,\s]+\s*$/.test(String(v)) && /\d/.test(String(v)) ? parseNum(v) : null;
+function interpretarComputo(rows) {
+  rows = rows.map(r => r.map(c => typeof c === 'string' ? c.trim() : c)).filter(r => r.some(c => c !== ''));
+  const pat = {desc:/desc|concepto|detalle|designaci|tarea|trabajo|partida/i, u:/^(u|un|und|unid|unidad|u\.?\s*m\.?|um)\.?$|unidad/i, q:/cant|c[oó]mputo|metrado|^q$|medici/i,
+    cod:/^(n[°ºo]?\.?|nro\.?|c[oó]d(igo)?\.?|[ií]tem|#)$/i, rubro:/^rubro/i, pu:/precio|^p\.?\s*u/i};
+  let H = -1, col = {};
+  for (let i = 0; i < Math.min(rows.length, 20) && H < 0; i++) { const c = {};
+    rows[i].forEach((v, j) => { if (typeof v !== 'string') return; for (const k of ['rubro', 'cod', 'u', 'q', 'pu', 'desc']) if (c[k] == null && pat[k].test(v)) { c[k] = j; break; } });
+    if (c.desc != null && (c.q != null || c.u != null)) { H = i; col = c; } }
+  if (H < 0) { // sin encabezados: la columna de texto más larga es la descripción; la numérica más a la derecha la cantidad
+    const W = Math.max(...rows.map(r => r.length)), len = Array(W).fill(0), nums = Array(W).fill(0), cortos = Array(W).fill(0);
+    rows.forEach(r => r.forEach((v, j) => { if (numCel(v) != null) nums[j]++; else if (v !== '') { len[j] += String(v).length; if (String(v).length <= 5) cortos[j]++; } }));
+    col.desc = len.indexOf(Math.max(...len));
+    col.u = cortos.map((c, j) => j > col.desc ? c : -1).indexOf(Math.max(...cortos.map((c, j) => j > col.desc ? c : -1)));
+    col.q = nums.map((c, j) => j > col.desc ? c : -1).indexOf(Math.max(...nums.map((c, j) => j > col.desc ? c : -1)));
+    if (col.desc > 0) col.cod = 0; }
+  const rubros = [], items = []; let rub = null;
+  const rubroDe = nombre => { let r = rubros.find(x => x.nombre.toLowerCase() === nombre.toLowerCase()); if (!r) { r = {cod:String(rubros.length + 1), nombre}; rubros.push(r); } return r; };
+  for (const r of rows.slice(H + 1)) {
+    const desc = String(r[col.desc] ?? '').trim(), q = col.q != null ? numCel(r[col.q]) : null, u = col.u != null ? String(r[col.u] ?? '').trim() : '';
+    if (col.rubro != null && r[col.rubro]) rub = rubroDe(String(r[col.rubro]).trim());
+    if (!desc) continue;
+    if (/^(sub)?total/i.test(desc)) continue;
+    if (!q && !u) { rub = rubroDe(desc.replace(/^\s*[\d.]+\s*[-–.)]?\s*/, '')); continue; }
+    if (!rub) rub = rubroDe('General');
+    items.push({rubro:rub.cod, codOrig:col.cod != null ? String(r[col.cod] ?? '') : '', desc, u:normU(u) || 'u', q:q || 0, pu:col.pu != null ? numCel(r[col.pu]) || 0 : 0});
+  }
+  return {rubros, items, columnas:col};
+}
+// asignación automática del análisis más parecido (palabras en común pesadas por rareza + unidad)
+const sinTilde = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const STOP = new Set('de del la el en con y a para por los las x sobre sin tipo e al o u cm mm m2 m3 ml segun'.split(' '));
+function tokens(s) {
+  s = sinTilde(s).replace(/h°\s*a°|hºaº|h\.a\./g, ' hormigon armado ').replace(/h°|hº/g, ' hormigon ').replace(/\blad\b\.?/g, ' ladrillo ').replace(/\bc\//g, ' con ').replace(/\bs\//g, ' sobre ')
+    .replace(/\b0[.,](\d{2})\b/g, ' $1cm ').replace(/(\d+)\s+cm\b/g, '$1cm').replace(/porcell?anato/g, 'porcelanato').replace(/\//g, ' ').replace(/\bmamp\b\.?/g, ' mamposteria ').replace(/\bimperm\b\.?/g, ' impermeable ').replace(/\bcielorrasos?\b/g, ' cielorraso ').replace(/\bpint\b\.?/g, ' pintura ');
+  return [...new Set(s.split(/[^a-z0-9ñ:]+/).map(t => t.replace(/(es|s)$/, t.length > 4 ? '' : '$1')).filter(t => t.length > 1 && !STOP.has(t)))];
+}
+function indiceApus() {
+  const docs = S.apus.map(a => ({a, t:tokens(a.desc + ' ' + (a.rubro || '')), u:normU(a.u)})), df = {};
+  docs.forEach(d => d.t.forEach(t => df[t] = (df[t] || 0) + 1));
+  const idf = t => Math.log(1 + docs.length / (df[t] || 0.5));
+  return {docs, idf};
+}
+function sugerirApus(it, IX, n = 5) {
+  const T = tokens(it.desc), R = tokens(it.rubroNombre || '').filter(t => !T.includes(t)), tot = sum(T.map(IX.idf)) || 1;
+  return IX.docs.map(d => { const com = T.filter(t => d.t.includes(t)), w = sum(com.map(IX.idf)) + 0.3 * sum(R.filter(t => d.t.includes(t)).map(IX.idf));
+    const s = 0.65 * w / tot + 0.35 * w / (sum(d.t.map(IX.idf)) || 1) + (d.u === normU(it.u) ? 0.12 : -0.1);
+    return {id:String(d.a.id), s}; }).filter(x => x.s > 0.15).sort((a, b) => b.s - a.s).slice(0, n);
+}
+async function importarComputo(file) {
+  if (/\.pdf$/i.test(file.name)) return toast('Los PDF no se pueden leer acá: exportalo a Excel o pasámelo por el chat.');
+  if (/\.xls$/i.test(file.name)) return toast('Es un Excel antiguo (.xls): abrilo y guardalo como .xlsx.');
+  const buf = await file.arrayBuffer(), rows = /\.(csv|txt)$/i.test(file.name) ? leerCsv(new TextDecoder().decode(buf)) : await leerXlsx(buf);
+  const C = interpretarComputo(rows);
+  if (!C.items.length) return toast('No encontré ítems con descripción y cantidad en la primera hoja. Probá con la plantilla.');
+  const IX = indiceApus();
+  C.items.forEach(it => { it.rubroNombre = C.rubros.find(r => r.cod === it.rubro)?.nombre; it.sug = sugerirApus(it, IX); const b = it.sug[0], A = b && S.apus.find(x => String(x.id) === b.id); it.apu = b && b.s >= 0.45 && (normU(A.u) === normU(it.u) || b.s >= 0.8) ? b.id : ''; });
+  S.ui.imp = {archivo:file.name, nombre:file.name.replace(/\.\w+$/, ''), destino:'nueva', ...C};
+  modalImport();
+}
+function modalImport() {
+  const I = S.ui.imp, A = apuIdx(), II = insIdx(), o = O(), asig = I.items.filter(i => i.apu).length;
+  const opt = it => `<option value="">Precio manual${it.pu ? ` (${money(it.pu)} del archivo)` : ''}</option>${it.sug.map(x => `<option value="${esc(x.id)}" ${x.id === it.apu ? 'selected' : ''}>${Math.round(Math.min(1, x.s) * 100)} % · ${esc(A[x.id].desc.slice(0, 60))} · ${esc(A[x.id].u)} · ${money(apuCalc(A[x.id], II).pu)}</option>`).join('')}${it.apu && !it.sug.some(x => x.id === it.apu) ? `<option value="${esc(it.apu)}" selected>${esc(A[it.apu]?.desc || it.apu)}</option>` : ''}`;
+  const m = $('#modal'); m.hidden = false;
+  m.innerHTML = `<div class="box wide" role="dialog" aria-modal="true" aria-label="Importar cómputo"><h2 style="margin-top:0">Importar cómputo</h2>
+    <p class="small">${esc(I.archivo)}: <b>${I.items.length} ítems</b> en ${I.rubros.length} rubros. A <b>${asig}</b> les asigné el análisis de precios más parecido; el porcentaje indica cuánto se parecen. Revisá los que quedaron en precio manual o con porcentaje bajo: en cada fila tenés las 5 mejores opciones, y después podés elegir cualquier otro análisis en Cómputo y presupuesto.</p>
+    <div class="grid-f" style="grid-template-columns:1fr 1fr;margin:8px 0"><label class="f">Destino<select data-i="destino"><option value="nueva">Obra nueva</option><option value="actual" ${I.destino === 'actual' ? 'selected' : ''} ${o.bloqueo ? 'disabled' : ''}>Agregar a ${esc(o.nombre)}${o.bloqueo ? ' (bloqueada)' : ''}</option></select></label>
+      ${I.destino === 'nueva' ? `<label class="f">Nombre de la obra<input class="txt" data-i="nombre" value="${esc(I.nombre)}"></label>` : '<span></span>'}</div>
+    <div class="scroll" style="max-height:52vh"><table><thead><tr><th>Rubro</th><th>Ítem</th><th>U.</th><th class="n">Cantidad</th><th>Análisis de precios</th></tr></thead><tbody>
+    ${I.items.map((it, k) => `<tr><td class="small">${esc(I.rubros.find(r => r.cod === it.rubro)?.nombre || '')}</td><td class="small">${it.codOrig ? `<span class="mute">${esc(it.codOrig)}</span> ` : ''}${esc(it.desc)}</td><td>${esc(it.u)}</td><td class="n">${qty(it.q)}</td>
+      <td><select data-i="apu" data-k="${k}" style="max-width:360px">${opt(it)}</select>${it.apu && A[it.apu] && normU(A[it.apu].u) !== normU(it.u) ? ' <span class="tag warn">otra unidad</span>' : ''}</td></tr>`).join('')}
+    </tbody></table></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="ghost" data-m="close" type="button">Cancelar</button><button data-i="ok" type="button">Importar ${I.items.length} ítems</button></div></div>`;
+}
+function confirmarImport() {
+  const I = S.ui.imp; snapshot();
+  let o;
+  if (I.destino === 'actual' && !O().bloqueo) o = O();
+  else { o = {id:'o' + Date.now().toString(36), nombre:I.nombre || 'Obra importada', etapa:'', comitente:'', ubicacion:'San Miguel de Tucumán', sup:0, fechaPresu:today(), inicio:today(), semanas:12, rubros:[], items:[], contratos:[], certificados:[], ordenes:[], generales:[], indCliente:{general:1, rubros:{}, items:{}}, compras:{}, gastos:{}, specs:{}, obs:['Los precios no incluyen IVA.', `Cómputo importado de ${I.archivo}.`]}; S.obras.push(o); S.obraId = o.id; }
+  const mapR = {};
+  I.rubros.forEach(r => { let x = o.rubros.find(y => y.nombre.toLowerCase() === r.nombre.toLowerCase());
+    if (!x) { x = {cod:String(Math.max(0, ...o.rubros.map(y => +y.cod).filter(Number.isFinite)) + 1), nombre:r.nombre}; o.rubros.push(x); } mapR[r.cod] = x.cod; });
+  for (const it of I.items) { const rc = mapR[it.rubro], n = o.items.filter(i => i.rubro === rc).length + 1;
+    o.items.push({cod:`${rc}.${n}`, rubro:rc, desc:it.desc, u:it.u, q:it.q, apu:it.apu || null, pumat:it.apu ? 0 : it.pu || 0, pumo:0, plan:planUniforme(o.semanas, 1, o.semanas)}); }
+  const n = I.items.length, sin = I.items.filter(i => !i.apu && !i.pu).length;
+  delete S.ui.imp; $('#modal').hidden = true; location.hash = 'presupuesto'; commit();
+  toast(`${n} ítems importados en ${o.nombre}.${sin ? ` ${sin} quedaron sin precio: asignales un análisis o cargá el precio.` : ''}`);
+}
+xlsx.plantilla = () => descargarXlsx('Plantilla computo.xlsx', 'Cómputo', [
+  [{v:'Plantilla para importar un cómputo', s:'t'}], ['Completá desde la fila 4. Una fila sin unidad ni cantidad se toma como título de rubro. La columna Precio es opcional (sin IVA) y se usa si el ítem no tiene análisis.'], [],
+  ['N°', 'Descripción', 'Unidad', 'Cantidad', 'Precio unitario'].map(v => ({v, s:'h'})),
+  [{v:'1', s:'b'}, {v:'Trabajos preliminares', s:'b'}], ['1.1', 'Limpieza de terreno', 'm2', 250, ''], ['1.2', 'Replanteo', 'm2', 180, ''],
+  [{v:'2', s:'b'}, {v:'Mampostería', s:'b'}], ['2.1', 'Mampostería de ladrillo hueco 12x18x33', 'm2', 120, ''], ['2.2', 'Mampostería de ladrillo común en elevación 0,15', 'm2', 40, '']],
+  [8, 56, 10, 12, 16]);
+
 views.documento = () => {
   const o = O(), d = S.ui.doc || {type:'presupuesto'};
   const html = (docs[d.type] || docs.presupuesto)(o, d.id);
@@ -998,6 +1131,7 @@ main.addEventListener('change', e => {
     const it = o.items.find(i => i.cod === el.dataset.cod); if (it && v - it.q > 1e-6) toast(`Atención: el ítem ${it.cod} supera el 100 % de su cantidad.`);
     return commit();
   }
+  if (a === 'impComputo') { const f = el.files[0]; el.value = ''; if (f) importarComputo(f).catch(err => toast('No se pudo leer el archivo: ' + err.message)); return; }
   if (a === 'pendPu') { snapshot(); const x = pendDe(el.dataset.t2, el.dataset.cod), v = parseNum(el.value); if (el.dataset.t2 === 'jor') x.basico = v; else x.pu = v; aprobarPrecio(x, 'corregido'); toast(`${x.desc}: aprobado con ${money2(v)}.`); return commit(); }
   if (el.id === 'apuOrig') { S.ui.apuOrig = el.value; return queueRender(); }
   if (a === 'addMat' || a === 'addMo') { if (!el.value) return; snapshot(); S.apus[+el.dataset.k][a === 'addMat' ? 'mat' : 'mo'].push({cod:el.value, cc:1}); return commit(); }
@@ -1054,6 +1188,7 @@ main.addEventListener('click', e => {
   else if (a === 'addInsumo') { snapshot(); S.insumos.unshift({cod:'N' + Date.now().toString(36).toUpperCase(), tipo:'Otros', desc:'Nuevo insumo', pres:1, u:'u', pu:0}); S.ui.qIns = ''; commit(); }
   else if (a === 'addIndice') { snapshot(); const l = S.indices[S.indices.length - 1]; const [y, m] = l.mes.split('-').map(Number); const d = new Date(y, m, 1); S.indices.push({mes:`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`, valor:l.valor}); commit(); }
   else if (a === 'xlsx') { const d = S.ui.doc; if (xlsx[d.type]) xlsx[d.type](o, d.id); else { const el = $('.doc'), t = (el.querySelector('h1')?.innerText || d.type).replace(/[\\/:*?"<>|]/g, '').trim(); xlsxDesdeDoc(el, `${t} - ${o.nombre.replace(/[\\/:*?"<>|]/g, '')}.xlsx`.slice(0, 120)); } }
+  else if (a === 'plantilla') xlsx.plantilla();
   else if (a === 'fPend') { S.ui.fPend = b.dataset.v; queueRender(); }
   else if (a === 'aprobPend' || a === 'rechPend') { snapshot(); const x = pendDe(b.dataset.t2, b.dataset.cod); if (a === 'aprobPend') aprobarPrecio(x); else rechazarPrecio(x, b.dataset.t2); commit(); }
   else if (a === 'aprobVis') { const f = S.ui.fPend || 'todos', L = pendientes().filter(({x}) => f === 'todos' || (f === 'E') === (x.prop.fuente === 'E'));
@@ -1083,12 +1218,13 @@ $('#undoBtn').addEventListener('click', () => { const t = hist.pop(); if (!t) re
 $('#menuBtn').addEventListener('click', () => {
   const m = $('#modal'); m.hidden = false;
   m.innerHTML = `<div class="box" role="dialog" aria-modal="true" aria-label="Datos"><h2 style="margin-top:0">Datos</h2><p class="small mute">Los cambios se guardan en este navegador. Exportá un respaldo para pasarlos a otra computadora.</p>
-  <div style="display:grid;gap:8px;margin-top:12px"><button data-m="new" type="button">Nueva obra vacía</button><button class="ghost" data-m="dup" type="button">Duplicar la obra actual</button><button class="ghost" data-m="exp" type="button">Exportar respaldo (.json)</button>
+  <div style="display:grid;gap:8px;margin-top:12px"><button data-m="new" type="button">Nueva obra vacía</button><button class="ghost" data-m="dup" type="button">Duplicar la obra actual</button><label class="btn ghost" style="justify-content:center">Nueva obra desde Excel (cómputo)<input type="file" accept=".xlsx,.csv,.txt,.xls,.pdf" data-m="impComputo" hidden></label><button class="ghost" data-m="exp" type="button">Exportar respaldo (.json)</button>
   <label class="btn ghost" style="justify-content:center">Importar respaldo<input type="file" accept=".json,application/json" data-m="imp" hidden></label>
   <button class="ghost" data-m="reset" type="button">Volver a los datos de las planillas</button><button class="ghost" data-m="close" type="button">Cerrar</button></div></div>`;
 });
 $('#modal').addEventListener('click', e => {
-  const k = e.target.dataset?.m; if (e.target.id === 'modal' || k === 'close') { $('#modal').hidden = true; return; } if (!k || k === 'imp') return;
+  if (e.target.dataset?.i === 'ok') return confirmarImport();
+  const k = e.target.dataset?.m; if (e.target.id === 'modal' || k === 'close') { $('#modal').hidden = true; if (S.ui.imp) delete S.ui.imp; return; } if (!k || k === 'imp' || k === 'impComputo') return;
   const o = O();
   if (k === 'new') { snapshot(); const id = 'o' + Date.now().toString(36); S.obras.push({id, nombre:'Obra nueva', etapa:'', comitente:'', ubicacion:'San Miguel de Tucumán', sup:0, fechaPresu:today(), inicio:today(), semanas:12, rubros:[{cod:'1', nombre:'Trabajos preliminares'}], items:[], contratos:[], certificados:[], ordenes:[], generales:[], indCliente:{general:1, rubros:{}, items:{}}, compras:{}, gastos:{}, specs:{}, obs:['Los precios no incluyen IVA.']}); S.obraId = id; location.hash = 'presupuesto'; }
   if (k === 'dup') { snapshot(); const c = JSON.parse(JSON.stringify(o)); c.id = 'o' + Date.now().toString(36); c.nombre += ' (copia)'; c.bloqueo = null; c.certificados = []; c.generales = []; S.obras.push(c); S.obraId = c.id; }
@@ -1097,6 +1233,11 @@ $('#modal').addEventListener('click', e => {
   $('#modal').hidden = true; commit();
 });
 $('#modal').addEventListener('change', e => {
+  const di = e.target.dataset.i;
+  if (di === 'destino') { S.ui.imp.destino = e.target.value; return modalImport(); }
+  if (di === 'nombre') { S.ui.imp.nombre = e.target.value; return; }
+  if (di === 'apu') { S.ui.imp.items[+e.target.dataset.k].apu = e.target.value; return modalImport(); }
+  if (e.target.dataset.m === 'impComputo' && e.target.files[0]) { const f = e.target.files[0]; S.ui.imp = null; return importarComputo(f).catch(err => toast('No se pudo leer el archivo: ' + err.message)); }
   if (e.target.dataset.m !== 'imp' || !e.target.files[0]) return;
   e.target.files[0].text().then(t => { const v = JSON.parse(t); if (!v.obras) throw new Error('archivo sin obras'); snapshot(); S = migrar(v); $('#modal').hidden = true; commit(); toast('Respaldo importado.'); }).catch(err => toast('No se pudo importar: ' + err.message));
 });
