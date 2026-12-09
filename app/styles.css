@@ -179,3 +179,5 @@ input:disabled,select:disabled,textarea:disabled{background:var(--soft);color:in
 .panel.pend{border-left:4px solid var(--warn);margin-bottom:16px}
 .tools button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
 .modal .box.wide{max-width:1100px}
+.pickbtn{max-width:220px;min-height:34px;padding:4px 10px;font-weight:400;font-size:13px;justify-content:flex-start;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;display:block;text-align:left}
+.picker .list button[aria-pressed="true"]{background:var(--soft);font-weight:600}

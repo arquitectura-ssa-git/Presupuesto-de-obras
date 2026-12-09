@@ -347,10 +347,10 @@ views.inicio = () => {
 views.insumos = () => {
   const P = S.params, q = (S.ui.qIns || '').toLowerCase();
   const usos = {}; S.apus.forEach(a => a.mat.forEach(l => usos[l.cod] = (usos[l.cod] || 0) + 1));
-  const lista = S.insumos.map((i, k) => ({i, k})).filter(({i}) => !q || (i.desc + i.cod + i.tipo).toLowerCase().includes(q));
+  const lista = S.insumos.map((i, k) => ({i, k})).filter(({i}) => coincide(i.desc + ' ' + i.cod + ' ' + i.tipo, q));
   const prm = [['cargasSociales','Cargas sociales','65 %'],['gg','Gastos generales','10 %'],['gf','Gastos financieros','3 %'],['beneficio','Beneficio','10 %'],['impuestos','Gastos impositivos (sin IVA)','3,61 %'],['iva','IVA','21 %']];
   const qt = (S.ui.qTar || '').toLowerCase(), tareas = S.jornales.map((j, k) => ({j, k})).filter(({j}) => j.grupo === 'AyC');
-  const tarVis = tareas.filter(({j}) => !qt || (j.desc + j.rubro).toLowerCase().includes(qt));
+  const tarVis = tareas.filter(({j}) => coincide(j.desc + ' ' + j.rubro, qt));
   return head('Insumos y jornales', 'Precios base de materiales y mano de obra. Todo análisis de precios y presupuesto se recalcula al cambiarlos.') + panelPendientes() +
   `<div class="cols"><section class="panel"><h3>Parámetros de precio</h3>
     <div class="grid-f">${prm.map(([k, l, ref]) => `<label class="f">${l} <span>${numIn('params.' + k, P[k], 'pct')} %</span><span class="small">referencia de la planilla: ${ref}</span></label>`).join('')}
@@ -381,9 +381,9 @@ views.apu = () => {
   const sel = A.find(a => String(a.id) === String(S.ui.apu)) || A[0];
   const II = insIdx();
   const org = S.ui.apuOrig || '', esCI = a => String(a.id).startsWith('CI ');
-  const lista = A.filter(a => (!org || (org === 'ci') === esCI(a)) && (!q || (a.desc + a.rubro + a.id).toLowerCase().includes(q)));
+  const lista = A.filter(a => (!org || (org === 'ci') === esCI(a)) && coincide(a.desc + ' ' + a.rubro + ' ' + a.id, q));
   const nCI = A.filter(esCI).length, qr = (S.ui.qRef || '').toLowerCase();
-  const refs = (S.refAyC || []).filter(r => !qr || (r.desc + r.rubro + r.cod).toLowerCase().includes(qr));
+  const refs = (S.refAyC || []).filter(r => coincide(r.desc + ' ' + r.rubro + ' ' + r.cod, qr));
   let det = '';
   if (sel) {
     const c = apuCalc(sel, II), k = A.indexOf(sel), dif = sel.puHoja ? c.pu / sel.puHoja - 1 : null;
@@ -394,9 +394,9 @@ views.apu = () => {
       <div class="grid-f" style="grid-template-columns:2fr 1fr 1fr"><label class="f">Descripción<input class="txt" data-set="apus.${k}.desc" value="${esc(sel.desc)}"></label><label class="f">Unidad<input class="txt" data-set="apus.${k}.u" value="${esc(sel.u)}"></label><label class="f">Rubro<input class="txt" data-set="apus.${k}.rubro" value="${esc(sel.rubro)}"></label></div>
       <div class="scroll"><table><thead><tr><th>Sección</th><th>Código</th><th>Concepto</th><th>U.</th><th class="n">Coef. (C.C.)</th><th class="n">P.U.</th><th class="n">Parcial</th><th></th></tr></thead><tbody>
       ${c.mat.map((l, j) => `<tr><td class="small mute">${j ? '' : 'Materiales'}</td><td>${esc(l.cod)}</td><td>${esc(l.desc)}${tagPend(II[l.cod] || {})}</td><td>${esc(l.u)}</td><td class="n">${numIn(`apus.${k}.mat.${j}.cc`, l.cc)}</td><td class="n">${money2(l.pu)}</td><td class="n">${money2(l.parc)}</td><td><button class="ghost" data-act="delLinea" data-k="${k}" data-s="mat" data-j="${j}" aria-label="Quitar">×</button></td></tr>`).join('')}
-      <tr><td></td><td colspan="7"><select data-act="addMat" data-k="${k}"><option value="">+ agregar material…</option>${S.insumos.map(i => `<option value="${esc(i.cod)}">${esc(i.desc)} (${esc(i.u)})</option>`).join('')}</select></td></tr>
+      <tr><td></td><td colspan="7"><button type="button" class="ghost" data-act="pickLinea" data-k="${k}" data-s="mat">+ Agregar material (buscar)</button></td></tr>
       ${c.mo.map((l, j) => `<tr><td class="small mute">${j ? '' : 'Mano de obra'}</td><td>${esc(l.cod)}</td><td>${esc(l.desc)}${l.sinCargas ? ' <span class="tag">sin cargas sociales</span>' : ''}</td><td>${esc(l.u)}</td><td class="n">${numIn(`apus.${k}.mo.${j}.cc`, l.cc)}</td><td class="n">${money2(l.pu)}</td><td class="n">${money2(l.parc)}</td><td><button class="ghost" data-act="delLinea" data-k="${k}" data-s="mo" data-j="${j}" aria-label="Quitar">×</button></td></tr>`).join('')}
-      <tr><td></td><td colspan="7"><select data-act="addMo" data-k="${k}"><option value="">+ agregar mano de obra…</option><optgroup label="Jornales y contratistas">${S.jornales.filter(j => !j.grupo).map(j => `<option value="${esc(j.cod)}">${esc(j.desc)}${j.cs === false ? ' · sin cargas' : ''}</option>`).join('')}</optgroup><optgroup label="Mano de obra por tarea (AyC)">${S.jornales.filter(j => j.grupo).map(j => `<option value="${esc(j.cod)}">${esc(j.desc.slice(0, 70))} (${esc(j.u)})</option>`).join('')}</optgroup></select></td></tr>
+      <tr><td></td><td colspan="7"><button type="button" class="ghost" data-act="pickLinea" data-k="${k}" data-s="mo">+ Agregar mano de obra (buscar)</button></td></tr>
       ${c.eq ? `<tr><td class="small mute">Transporte y equipo</td><td colspan="5"></td><td class="n">${money2(c.eq)}</td><td></td></tr>` : ''}
       <tr class="tot"><td colspan="6">Costo-costo</td><td class="n">${money2(c.costo)}</td><td></td></tr>
       <tr><td colspan="6">Gastos generales ${pct(S.params.gg)}</td><td class="n">${money2(c.g)}</td><td></td></tr>
@@ -417,6 +417,7 @@ views.apu = () => {
     </tbody></table></div></details>`;
 };
 
+const apuNom = sel => { const a = sel == null || sel === '' ? null : S.apus.find(x => String(x.id) === String(sel)); return a ? `${a.id} · ${a.desc}` : 'Precio manual'; };
 views.presupuesto = () => {
   const o = O(), P = presu(o), oi = OI(), hasG = Object.keys(o.gastos).length > 0, L = !!o.bloqueo, dis = L ? 'disabled' : '';
   const libre = L ? presu(o, true).base.total : 0, PB = P.base, CL = S.ui.vistaP === 'cliente';
@@ -431,7 +432,7 @@ views.presupuesto = () => {
   ${PB.porRubro.map(g => `<tr class="rub"><td>${esc(g.r.cod)}</td><td colspan="6">${esc(g.r.nombre)}</td><td class="n">${money(g.total)}</td><td class="n">${pct(PB.total ? g.total / PB.total : 0)}</td>${hasG ? '<td></td><td></td>' : ''}</tr>` +
     g.rows.map(r => { const i = o.items.indexOf(r.it), gs = o.gastos[r.it.cod], gr = gs ? (gs.mat || 0) + (gs.mo || 0) : 0;
       return `<tr><td>${esc(r.it.cod)}</td><td><input class="txt" data-set="${P_('items', i, 'desc')}" value="${esc(r.it.desc)}" ${dis}>${r.it.nota ? `<span class="tag warn" title="${esc(r.it.nota)}">ampliado</span>` : ''}</td><td>${esc(r.it.u)}</td>
-      <td class="n">${numIn(P_('items', i, 'q'), r.it.q, 'num', dis)}</td><td><select data-set="${P_('items', i, 'apu')}" data-t="apu" data-lazy="apu" style="max-width:150px" ${dis}>${apuOpts(r.it.apu)}</select></td>
+      <td class="n">${numIn(P_('items', i, 'q'), r.it.q, 'num', dis)}</td><td><button type="button" class="ghost pickbtn" data-act="pickApu" data-path="${P_('items', i, 'apu')}" title="${esc(apuNom(r.it.apu))}" ${dis}>${esc(apuNom(r.it.apu))}</button></td>
       <td class="n">${r.desdeApu || L ? money2(r.pumat) : numIn(P_('items', i, 'pumat'), r.it.pumat)}</td><td class="n">${r.desdeApu || L ? money2(r.pumo) : numIn(P_('items', i, 'pumo'), r.it.pumo)}</td>
       <td class="n">${money(r.parc)}</td><td class="n">${pct(PB.total ? r.parc / PB.total : 0, 2)}</td>
       ${hasG ? `<td class="n">${gs ? money(gr) : ''}</td><td class="n ${gr > r.parc ? 'over' : ''}">${gs && gr ? pct(gr / r.parc - 1, 0) : ''}</td>` : ''}</tr>`; }).join('')).join('')}
@@ -486,7 +487,7 @@ function adicionalesHtml(o, P, apuOpts) {
     <div class="tools">${a.aprobado ? '' : `<button class="ghost" data-act="addAdicItem" data-n="${a.n}" type="button">Agregar ítem</button>`}<button class="ghost" data-doc="adicional" data-id="${a.n}">Imprimir adicional</button><button class="${a.aprobado ? 'ghost' : ''}" data-act="aprobarAdic" data-n="${a.n}" type="button">${a.aprobado ? 'Reabrir' : 'Aprobar adicional'}</button></div></div>
     ${rows.length ? `<div class="scroll"><table><thead><tr><th>N°</th><th>Ítem</th><th>Rubro</th><th>U.</th><th class="n">Cómputo</th><th>Análisis</th><th class="n">P.U. material</th><th class="n">P.U. mano de obra</th><th class="n">Parcial</th></tr></thead><tbody>
     ${rows.map(r => { const i = o.items.indexOf(r.it); return `<tr><td>${esc(r.it.cod)}</td><td><input class="txt" data-set="${P_('items', i, 'desc')}" value="${esc(r.it.desc)}" ${dis}></td><td><select data-set="${P_('items', i, 'rubro')}" data-t="text" style="max-width:150px" ${dis}>${rubOpts(r.it.rubro)}</select></td><td><input class="txt" style="width:4em" data-set="${P_('items', i, 'u')}" value="${esc(r.it.u)}" ${dis}></td>
-      <td class="n">${numIn(P_('items', i, 'q'), r.it.q, 'num', dis)}</td><td><select data-set="${P_('items', i, 'apu')}" data-t="apu" data-lazy="apu" style="max-width:150px" ${dis}>${apuOpts(r.it.apu)}</select></td>
+      <td class="n">${numIn(P_('items', i, 'q'), r.it.q, 'num', dis)}</td><td><button type="button" class="ghost pickbtn" data-act="pickApu" data-path="${P_('items', i, 'apu')}" title="${esc(apuNom(r.it.apu))}" ${dis}>${esc(apuNom(r.it.apu))}</button></td>
       <td class="n">${r.desdeApu || a.aprobado ? money2(r.pumat) : numIn(P_('items', i, 'pumat'), r.it.pumat)}</td><td class="n">${r.desdeApu || a.aprobado ? money2(r.pumo) : numIn(P_('items', i, 'pumo'), r.it.pumo)}</td><td class="n">${money(r.parc)}</td></tr>`; }).join('')}
     <tr class="tot"><td></td><td colspan="7">Total adicional N° ${String(a.n).padStart(2, '0')} sin IVA</td><td class="n">${money(total)}</td></tr></tbody></table></div>` : '<p class="mute">Sin ítems todavía.</p>'}</section>`; }).join('')}
   ${P.adic.length ? `<div class="scroll" style="max-width:640px;margin-left:auto"><table><tbody><tr><td>Presupuesto base${L ? ' (bloqueado)' : ''}</td><td class="n">${money(P.base.total)}</td></tr>
@@ -1004,7 +1005,7 @@ async function importarComputo(file) {
 }
 function modalImport() {
   const I = S.ui.imp, A = apuIdx(), II = insIdx(), o = O(), asig = I.items.filter(i => i.apu).length;
-  const opt = it => `<option value="">Precio manual${it.pu ? ` (${money(it.pu)} del archivo)` : ''}</option>${it.sug.map(x => `<option value="${esc(x.id)}" ${x.id === it.apu ? 'selected' : ''}>${Math.round(Math.min(1, x.s) * 100)} % · ${esc(A[x.id].desc.slice(0, 60))} · ${esc(A[x.id].u)} · ${money(apuCalc(A[x.id], II).pu)}</option>`).join('')}${it.apu && !it.sug.some(x => x.id === it.apu) ? `<option value="${esc(it.apu)}" selected>${esc(A[it.apu]?.desc || it.apu)}</option>` : ''}`;
+  const opt = it => `<option value="">Precio manual${it.pu ? ` (${money(it.pu)} del archivo)` : ''}</option>${it.sug.map(x => `<option value="${esc(x.id)}" ${x.id === it.apu ? 'selected' : ''}>${Math.round(Math.min(1, x.s) * 100)} % · ${esc(A[x.id].desc.slice(0, 60))} · ${esc(A[x.id].u)} · ${money(apuCalc(A[x.id], II).pu)}</option>`).join('')}${it.apu && !it.sug.some(x => x.id === it.apu) ? `<option value="${esc(it.apu)}" selected>${esc(A[it.apu]?.desc || it.apu)}</option>` : ''}<option value="__buscar">🔍 Buscar otro análisis por palabras…</option>`;
   const m = $('#modal'); m.hidden = false;
   m.innerHTML = `<div class="box wide" role="dialog" aria-modal="true" aria-label="Importar cómputo"><h2 style="margin-top:0">Importar cómputo</h2>
     <p class="small">${esc(I.archivo)}: <b>${I.items.length} ítems</b> en ${I.rubros.length} rubros. A <b>${asig}</b> les asigné el análisis de precios más parecido; el porcentaje indica cuánto se parecen. Revisá los que quedaron en precio manual o con porcentaje bajo: en cada fila tenés las 5 mejores opciones, y después podés elegir cualquier otro análisis en Cómputo y presupuesto.</p>
@@ -1036,6 +1037,41 @@ xlsx.plantilla = () => descargarXlsx('Plantilla computo.xlsx', 'Cómputo', [
   [{v:'1', s:'b'}, {v:'Trabajos preliminares', s:'b'}], ['1.1', 'Limpieza de terreno', 'm2', 250, ''], ['1.2', 'Replanteo', 'm2', 180, ''],
   [{v:'2', s:'b'}, {v:'Mampostería', s:'b'}], ['2.1', 'Mampostería de ladrillo hueco 12x18x33', 'm2', 120, ''], ['2.2', 'Mampostería de ladrillo común en elevación 0,15', 'm2', 40, '']],
   [8, 56, 10, 12, 16]);
+
+/* ---------- Buscador por palabras clave (análisis, materiales, mano de obra) ---------- */
+// coincide si todas las palabras escritas aparecen, sin importar tildes, mayúsculas ni el orden
+const coincide = (texto, q) => { const T = sinTilde(String(texto)); return sinTilde(q || '').split(/\s+/).filter(Boolean).every(w => T.includes(w)); };
+let PK = null;
+function abrirBuscador(cfg) { PK = {q:'', ...cfg}; pintarBuscador(); setTimeout(() => $('#bq')?.focus(), 0); }
+function pintarBuscador() {
+  const m = $('#modal'); m.hidden = false;
+  if (!$('#bq')) m.innerHTML = `<div class="box wide picker" role="dialog" aria-modal="true" aria-label="${esc(PK.titulo)}"><h2 style="margin-top:0">${esc(PK.titulo)}</h2>
+    ${PK.ayuda ? `<p class="small mute">${esc(PK.ayuda)}</p>` : ''}
+    <input id="bq" type="search" autocomplete="off" placeholder="Escribí palabras clave, por ejemplo: mamposteria hueco 18" value="${esc(PK.q)}" style="width:100%;font-size:16px;margin:4px 0 8px">
+    <div id="bres" class="list" style="max-height:58vh;overflow:auto"></div>
+    <div style="display:flex;justify-content:space-between;gap:8px;margin-top:10px"><span class="small mute" id="bcnt"></span><button class="ghost" type="button" data-pk="cancel">Cancelar</button></div></div>`;
+  const q = PK.q.trim(), L = q ? PK.lista.filter(x => coincide(x.txt + ' ' + (x.sub || '') + ' ' + x.id, q)) : (PK.sugeridos || PK.lista);
+  if (q && PK.u) L.sort((a, b) => (normU(b.u) === PK.u) - (normU(a.u) === PK.u)); // primero los de la misma unidad del ítem
+  const ver = L.slice(0, 120);
+  $('#bres').innerHTML = (q || !PK.sugeridos ? '' : '<div class="small mute" style="padding:6px 10px">Sugeridos para este ítem. Escribí para buscar entre todos.</div>') +
+    (ver.length ? ver.map((x, k) => `<button type="button" data-pk="pick" data-id="${esc(x.id)}" aria-pressed="${x.id === PK.actual}" ${k === 0 && q ? 'data-first="1"' : ''}>${esc(x.txt)}${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</button>`).join('')
+      : '<p class="small" style="padding:10px">No hay resultados. Probá con menos palabras o con otra forma de escribirla (por ejemplo "lad" o "ladrillo").</p>');
+  $('#bcnt').textContent = q ? `${L.length} resultados${L.length > ver.length ? ` (se muestran ${ver.length}: agregá palabras para afinar)` : ''}` : `${PK.lista.length} en total`;
+}
+function cerrarBuscador(id) { const cb = PK?.alElegir; PK = null; $('#modal').hidden = true; $('#modal').innerHTML = ''; if (id !== undefined && cb) cb(id); else if (S.ui.imp) modalImport(); }
+const listaApus = () => { const II = insIdx(); return [{id:'', txt:'Precio manual (sin análisis)', sub:'cargás materiales y mano de obra a mano'},
+  ...S.apus.map(a => ({id:String(a.id), u:a.u, txt:a.desc, sub:`${String(a.id).startsWith('CI ') ? 'Cuadernillo' : 'Planilla'} N° ${a.id} · ${a.rubro} · ${money(apuCalc(a, II).pu)}/${a.u}`}))]; };
+function buscarApuItem(path) {
+  const ks = path.split('.'), it = ks.slice(0, -1).reduce((o, k) => o[k], S), IX = indiceApus(), L = listaApus(), byId = Object.fromEntries(L.map(x => [x.id, x]));
+  const sug = sugerirApus({desc:it.desc, u:it.u, rubroNombre:O().rubros.find(r => r.cod === it.rubro)?.nombre}, IX, 12).map(x => byId[x.id]).filter(Boolean);
+  abrirBuscador({titulo:`Análisis para: ${it.desc}`, ayuda:`Ítem en ${it.u}. Buscá entre ${S.apus.length} análisis de la planilla y del cuadernillo.`, lista:L, u:normU(it.u), sugeridos:[L[0], ...sug], actual:it.apu == null ? '' : String(it.apu),
+    alElegir:id => { snapshot(); setPath(path, id, 'apu'); commit(); }});
+}
+function buscarLinea(k, sec) {
+  const L = sec === 'mat' ? S.insumos.map(i => ({id:i.cod, txt:i.desc, sub:`${i.cod} · ${i.tipo} · ${money2(i.pu)}/${i.u}`}))
+    : S.jornales.map(j => ({id:j.cod, txt:j.desc, sub:`${j.grupo ? 'Mano de obra por tarea AyC · ' + (j.rubro || '') : 'Jornal'} · ${money2(jornalHora(j))}/${j.u || 'hs'}${j.cs === false ? ' · sin cargas' : ''}`}));
+  abrirBuscador({titulo:sec === 'mat' ? 'Agregar material' : 'Agregar mano de obra', lista:L, alElegir:id => { snapshot(); S.apus[k][sec].push({cod:id, cc:1}); commit(); }});
+}
 
 views.documento = () => {
   const o = O(), d = S.ui.doc || {type:'presupuesto'};
@@ -1189,6 +1225,8 @@ main.addEventListener('click', e => {
   else if (a === 'addIndice') { snapshot(); const l = S.indices[S.indices.length - 1]; const [y, m] = l.mes.split('-').map(Number); const d = new Date(y, m, 1); S.indices.push({mes:`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`, valor:l.valor}); commit(); }
   else if (a === 'xlsx') { const d = S.ui.doc; if (xlsx[d.type]) xlsx[d.type](o, d.id); else { const el = $('.doc'), t = (el.querySelector('h1')?.innerText || d.type).replace(/[\\/:*?"<>|]/g, '').trim(); xlsxDesdeDoc(el, `${t} - ${o.nombre.replace(/[\\/:*?"<>|]/g, '')}.xlsx`.slice(0, 120)); } }
   else if (a === 'plantilla') xlsx.plantilla();
+  else if (a === 'pickApu') buscarApuItem(b.dataset.path);
+  else if (a === 'pickLinea') buscarLinea(+b.dataset.k, b.dataset.s);
   else if (a === 'fPend') { S.ui.fPend = b.dataset.v; queueRender(); }
   else if (a === 'aprobPend' || a === 'rechPend') { snapshot(); const x = pendDe(b.dataset.t2, b.dataset.cod); if (a === 'aprobPend') aprobarPrecio(x); else rechazarPrecio(x, b.dataset.t2); commit(); }
   else if (a === 'aprobVis') { const f = S.ui.fPend || 'todos', L = pendientes().filter(({x}) => f === 'todos' || (f === 'E') === (x.prop.fuente === 'E'));
@@ -1224,6 +1262,8 @@ $('#menuBtn').addEventListener('click', () => {
 });
 $('#modal').addEventListener('click', e => {
   if (e.target.dataset?.i === 'ok') return confirmarImport();
+  const pk = e.target.closest?.('[data-pk]'); if (pk && PK) return cerrarBuscador(pk.dataset.pk === 'pick' ? pk.dataset.id : undefined);
+  if (PK && e.target.id === 'modal') return cerrarBuscador();
   const k = e.target.dataset?.m; if (e.target.id === 'modal' || k === 'close') { $('#modal').hidden = true; if (S.ui.imp) delete S.ui.imp; return; } if (!k || k === 'imp' || k === 'impComputo') return;
   const o = O();
   if (k === 'new') { snapshot(); const id = 'o' + Date.now().toString(36); S.obras.push({id, nombre:'Obra nueva', etapa:'', comitente:'', ubicacion:'San Miguel de Tucumán', sup:0, fechaPresu:today(), inicio:today(), semanas:12, rubros:[{cod:'1', nombre:'Trabajos preliminares'}], items:[], contratos:[], certificados:[], ordenes:[], generales:[], indCliente:{general:1, rubros:{}, items:{}}, compras:{}, gastos:{}, specs:{}, obs:['Los precios no incluyen IVA.']}); S.obraId = id; location.hash = 'presupuesto'; }
@@ -1232,16 +1272,20 @@ $('#modal').addEventListener('click', e => {
   if (k === 'reset') { snapshot(); S = migrar(fromSeed()); toast('Datos restablecidos desde las planillas. Podés deshacer.'); }
   $('#modal').hidden = true; commit();
 });
+$('#modal').addEventListener('input', e => { if (e.target.id === 'bq' && PK) { PK.q = e.target.value; pintarBuscador(); } });
+$('#modal').addEventListener('keydown', e => { if (e.target.id === 'bq' && e.key === 'Enter') { const f = $('#bres [data-pk=pick]'); if (f) { e.preventDefault(); cerrarBuscador(f.dataset.id); } } });
 $('#modal').addEventListener('change', e => {
   const di = e.target.dataset.i;
   if (di === 'destino') { S.ui.imp.destino = e.target.value; return modalImport(); }
   if (di === 'nombre') { S.ui.imp.nombre = e.target.value; return; }
-  if (di === 'apu') { S.ui.imp.items[+e.target.dataset.k].apu = e.target.value; return modalImport(); }
+  if (di === 'apu') { const it = S.ui.imp.items[+e.target.dataset.k];
+    if (e.target.value === '__buscar') { const L = listaApus(); return abrirBuscador({titulo:`Análisis para: ${it.desc}`, ayuda:`Ítem en ${it.u}.`, lista:L, u:normU(it.u), actual:it.apu, alElegir:id => { it.apu = id; modalImport(); }}); }
+    it.apu = e.target.value; return modalImport(); }
   if (e.target.dataset.m === 'impComputo' && e.target.files[0]) { const f = e.target.files[0]; S.ui.imp = null; return importarComputo(f).catch(err => toast('No se pudo leer el archivo: ' + err.message)); }
   if (e.target.dataset.m !== 'imp' || !e.target.files[0]) return;
   e.target.files[0].text().then(t => { const v = JSON.parse(t); if (!v.obras) throw new Error('archivo sin obras'); snapshot(); S = migrar(v); $('#modal').hidden = true; commit(); toast('Respaldo importado.'); }).catch(err => toast('No se pudo importar: ' + err.message));
 });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') $('#modal').hidden = true; if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); $('#undoBtn').click(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (PK) return cerrarBuscador(); $('#modal').hidden = true; } if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); $('#undoBtn').click(); } });
 window.addEventListener('hashchange', () => { render(); $('#main').focus({preventScroll:true}); window.scrollTo(0, 0); });
 
 S = migrar(load());
