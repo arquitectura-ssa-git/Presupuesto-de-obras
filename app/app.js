@@ -272,8 +272,9 @@ function alertas(o = O()) {
   if (!S.params.cargasSociales) out.push(['warn', 'Las cargas sociales están en 0 %: los jornales de los análisis no incluyen cargas (la planilla original también). Revisalo en Insumos y jornales. La mano de obra contratista (MOC) no lleva cargas.']);
   const sinPrecio = P.rows.filter(r => !r.pu);
   if (sinPrecio.length) out.push(['warn', `${sinPrecio.length} ítems sin precio (${sinPrecio.slice(0, 4).map(r => r.it.cod).join(', ')}${sinPrecio.length > 4 ? '…' : ''}).`]);
-  const malPlan = o.items.filter(i => i.q && Math.abs(sum(i.plan || []) - 1) > 0.005);
+  const malPlan = o.items.filter(i => i.q && sum(i.plan || []) > 0 && Math.abs(sum(i.plan || []) - 1) > 0.005), sinPlan = o.items.filter(i => i.q && !sum(i.plan || []));
   if (malPlan.length) out.push(['warn', `${malPlan.length} ítems con plan de trabajo que no suma 100 %.`]);
+  if (sinPlan.length) out.push(['ok', `${sinPlan.length} ítems todavía sin cargar en el plan de trabajo.`]);
   for (const c of o.contratos) for (const x of certChain(o, c)) {
     if (x.over.length) out.push(['bad', `Certificado N° ${String(x.cert.n).padStart(2, '0')}: ítems por encima del 100 % (${x.over.join(', ')}).`]);
     if (x.cert.subtotalHoja != null && Math.abs(x.subtotal - x.cert.subtotalHoja) > 1)
@@ -509,7 +510,7 @@ views.plan = () => {
   const o = O(), CL = S.ui.vistaPlan === 'cliente', PL = plan(o, CL), W = o.semanas, P = PL.P, pv = PL.pv;
   const wk = Array.from({length:W}, (_, w) => w);
   return head('Plan de trabajo y curva de inversión', `Cargá el porcentaje de cada ítem ${pL(o).por}. La inversión ${pL(o).adj} sale de multiplicarlo por el parcial del presupuesto.`,
-    `<button data-doc="plan" data-id="${CL ? 'cliente' : ''}">${CL ? 'Imprimir plan y curva del comitente' : 'Imprimir plan y curva'}</button>`) +
+    `<button class="ghost" data-act="limpiarPlan" type="button">Vaciar el plan</button><button data-doc="plan" data-id="${CL ? 'cliente' : ''}">${CL ? 'Imprimir plan y curva del comitente' : 'Imprimir plan y curva'}</button>`) +
   `<div class="tools" role="group" aria-label="Vista del plan" style="margin:4px 0 10px"><button type="button" data-act="vistaPlan" data-v="obra" class="${CL ? 'ghost' : ''}" aria-pressed="${!CL}">Obra (costo)</button><button type="button" data-act="vistaPlan" data-v="cliente" class="${CL ? '' : 'ghost'}" aria-pressed="${CL}">Comitente (con índices)</button></div>` +
   (CL ? `<p class="small mute" style="margin-top:0">Mismo plan de avance, valorizado a precios al comitente (presupuesto × índice del estudio). La curva roja es el avance acumulado de cada certificado general: muestra cuánto se le certificó al comitente frente a lo previsto.</p>` : '') +
   `<div class="grid-f" style="max-width:520px"><label class="f">Inicio de obra<input type="date" data-set="${P_('inicio')}" data-t="text" value="${esc(o.inicio)}"></label><label class="f">Planificar por<select data-act="periodo" aria-label="Período del plan"><option value="semana">Semanas</option><option value="quincena" ${isQui(o) ? 'selected' : ''}>Quincenas (14 días)</option><option value="mes" ${isMes(o) ? 'selected' : ''}>Meses</option></select></label><label class="f">Cantidad de ${pL(o).pl}${numIn(P_('semanas'), W)}</label></div>
@@ -1042,7 +1043,7 @@ function confirmarImport() {
   I.rubros.forEach(r => { let x = o.rubros.find(y => y.nombre.toLowerCase() === r.nombre.toLowerCase());
     if (!x) { x = {cod:String(Math.max(0, ...o.rubros.map(y => +y.cod).filter(Number.isFinite)) + 1), nombre:r.nombre}; o.rubros.push(x); } mapR[r.cod] = x.cod; });
   for (const it of I.items) { const rc = mapR[it.rubro], n = o.items.filter(i => i.rubro === rc).length + 1;
-    o.items.push({cod:`${rc}.${n}`, rubro:rc, desc:it.desc, u:it.u, q:it.q, apu:it.apu || null, pumat:it.apu ? 0 : it.pumat ?? (it.pumo != null ? 0 : it.pu || 0), pumo:it.apu ? 0 : it.pumo ?? 0, plan:planUniforme(o.semanas, 1, o.semanas)}); }
+    o.items.push({cod:`${rc}.${n}`, rubro:rc, desc:it.desc, u:it.u, q:it.q, apu:it.apu || null, pumat:it.apu ? 0 : it.pumat ?? (it.pumo != null ? 0 : it.pu || 0), pumo:it.apu ? 0 : it.pumo ?? 0, plan:Array(o.semanas).fill(0)}); }
   if (I.soloMO) o.soloMO = true;
   const n = I.items.length, sin = I.items.filter(i => !i.apu && !i.pu && !i.pumo && !i.pumat).length;
   delete S.ui.imp; $('#modal').hidden = true; location.hash = 'presupuesto'; commit();
@@ -1337,6 +1338,7 @@ main.addEventListener('click', e => {
   else if (a === 'addIndice') { snapshot(); const l = S.indices[S.indices.length - 1]; const [y, m] = l.mes.split('-').map(Number); const d = new Date(y, m, 1); S.indices.push({mes:`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`, valor:l.valor}); commit(); }
   else if (a === 'xlsx') { const d = S.ui.doc; if (xlsx[d.type]) xlsx[d.type](o, d.id); else { const el = $('.doc'), t = (el.querySelector('h1')?.innerText || d.type).replace(/[\\/:*?"<>|]/g, '').trim(); xlsxDesdeDoc(el, `${t} - ${o.nombre.replace(/[\\/:*?"<>|]/g, '')}.xlsx`.slice(0, 120)); } }
   else if (a === 'plantilla') xlsx.plantilla();
+  else if (a === 'limpiarPlan') { snapshot(); o.items.forEach(i => { i.plan = Array(o.semanas).fill(0); }); delete o.planEjemplo; commit(); toast('Plan vacío: todos los ítems en 0 %. Podés deshacer.'); }
   else if (a === 'pickApu') buscarApuItem(b.dataset.path);
   else if (a === 'delItem') eliminarItem(o, b.dataset.cod);
   else if (a === 'pickLinea') buscarLinea(+b.dataset.k, b.dataset.s);
