@@ -1299,6 +1299,22 @@ function llenarApus(el) {
   el.innerHTML = `<option value="">Precio manual</option>` + g('Planilla 11-2021', S.apus.filter(a => !String(a.id).startsWith('CI '))) + g('Cuadernillo de incidencias', S.apus.filter(a => String(a.id).startsWith('CI ')));
   el.value = v;
 }
+// diagrama de barras: moverse entre celdas con flechas, Enter y Tab como en una planilla
+main.addEventListener('keydown', e => {
+  const el = e.target; if (!el.matches?.('td.w input')) return;
+  const td = el.closest('td'), tr = td.closest('tr'), col = [...tr.children].indexOf(td);
+  const filas = [...tr.closest('tbody').querySelectorAll('tr')].filter(r => r.querySelector('td.w input'));
+  const fi = filas.indexOf(tr), largo = el.value.length, ini = el.selectionStart, fin = el.selectionEnd, todo = ini === 0 && fin === largo;
+  let dest = null;
+  if (e.key === 'ArrowUp') dest = filas[fi - 1]?.children[col];
+  else if (e.key === 'ArrowDown' || (e.key === 'Enter' && !e.shiftKey)) dest = filas[fi + 1]?.children[col];
+  else if (e.key === 'Enter' && e.shiftKey) dest = filas[fi - 1]?.children[col];
+  else if (e.key === 'ArrowLeft' && (ini === 0 && fin === 0 || todo)) dest = td.previousElementSibling;
+  else if (e.key === 'ArrowRight' && (ini === largo || todo)) dest = td.nextElementSibling;
+  const inp = dest?.querySelector?.('input'); if (!inp) return;
+  e.preventDefault(); inp.focus(); inp.select();
+});
+main.addEventListener('focusin', e => { if (e.target.matches?.('td.w input')) setTimeout(() => { if (document.activeElement === e.target) e.target.select(); }, 0); });
 main.addEventListener('pointerdown', e => { if (e.target.matches?.('select[data-lazy]')) llenarApus(e.target); });
 main.addEventListener('focusin', e => { if (e.target.matches?.('select[data-lazy]')) llenarApus(e.target); });
 main.addEventListener('input', e => {
