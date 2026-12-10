@@ -136,14 +136,16 @@ function migrar(s) { s.obras.forEach(o => { if (!o.generales) o.generales = gene
 function aplicarCatalogo(s) {
   const C = window.CATALOGO; if (!C || (s.catalogo?.version || 0) >= C.version) return;
   const II = Object.fromEntries(s.insumos.map(i => [i.cod, i]));
+  // versión 3: el hierro va en barras de 12 m (antes ml)
+  s.insumos.filter(i => /^HB\d/.test(i.cod) && i.u === 'ml').forEach(i => { i.u = 'barra'; i.pres = 1; i.pu *= 12; if (i.prop) { i.prop.pu *= 12; i.prop.anterior = (i.prop.anterior || 0) * 12; } const n = C.insumos.find(x => x.cod === i.cod); if (n) i.desc = n.desc; });
   C.insumos.forEach(n => { if (!II[n.cod]) s.insumos.push({...n, pu:n.prop.pu, prop:{...n.prop, anterior:0}}); });
   for (const [cod, p] of Object.entries(C.existentes)) { const i = II[cod]; if (i && !i.prop && !i.aprob && !s.catalogo) { i.prop = {...p, anterior:i.pu}; i.pu = p.pu; } }
   for (const [cod, p] of Object.entries(C.jornales)) { const j = s.jornales.find(x => x.cod === cod); if (j && !j.prop && !j.aprob && !s.catalogo) { j.prop = {...p, anterior:j.basico}; j.basico = p.pu; } }
   const ids = new Set(s.apus.map(a => String(a.id)));
   C.apus.forEach(a => { if (!ids.has(String(a.id))) return s.apus.push(JSON.parse(JSON.stringify(a)));
     // versión 2: el hierro en kg pasa a barras por diámetro (ml) en los análisis del cuadernillo ya cargados
-    const x = s.apus.find(y => String(y.id) === String(a.id)), k = x.mat.findIndex(l => l.cod === C.hierroKg), nuevas = a.mat.filter(l => /^HB/.test(l.cod));
-    if (k >= 0 && nuevas.length) x.mat.splice(k, 1, ...nuevas.map(l => ({...l})));
+    const x = s.apus.find(y => String(y.id) === String(a.id)), nuevas = a.mat.filter(l => /^HB/.test(l.cod));
+    if (a.arm && !x.arm) { const k = x.mat.findIndex(l => l.cod === C.hierroKg || /^HB/.test(l.cod)); x.mat = x.mat.filter(l => l.cod !== C.hierroKg && !/^HB/.test(l.cod)); x.mat.splice(k < 0 ? x.mat.length : k, 0, ...nuevas.map(l => ({...l}))); x.arm = JSON.parse(JSON.stringify(a.arm)); x.kgCuad = a.kgCuad; }
   });
   const js = new Set(s.jornales.map(j => j.cod));
   C.tareas.forEach(t => { if (!js.has(t.cod)) s.jornales.push({cod:t.cod, desc:t.desc, u:t.u, basico:t.pu, cs:false, grupo:'AyC', rubro:t.rubro}); });
@@ -174,6 +176,34 @@ function panelPendientes() {
 }
 const factorK = () => { const P = S.params; return (1 + P.gg) * (1 + P.gf) * (1 + P.beneficio) * (1 + P.impuestos); };
 
+/* Armadura en barras de 12 m: m de barra por ml × 1,05 (empalmes) ÷ 12 × 1,03 (desperdicio); por m³ ÷ sección */
+const KGM = {6:0.222, 8:0.395, 10:0.617, 12:0.888, 16:1.578, 20:2.466, 25:3.853};
+const mPorMl = l => l.t === 'long' ? +l.n || 0 : l.t === 'est' ? (+l.largo || 0) / (+l.sep || 1) : (+l.ancho || 1) / (+l.sep || 1);
+const barrasMl = l => mPorMl(l) * 1.05 / 12 * 1.03;
+const divArm = a => { const u = normU(a.u); return u === 'm3' ? (a.arm.b * a.arm.h || 1) : u === 'm2' ? (a.arm.b || 1) : 1; };
+function aplicarArmadura(a) {
+  const por = {}; a.arm.lin.forEach(l => { por[l.d] = (por[l.d] || 0) + barrasMl(l); });
+  const k = a.mat.findIndex(l => /^HB\d/.test(l.cod)); a.mat = a.mat.filter(l => !/^HB\d/.test(l.cod));
+  const div = divArm(a), nuevas = Object.entries(por).filter(([, b]) => b > 0).map(([d, b]) => ({cod:'HB' + String(d).padStart(2, '0'), cc:Math.round(b / div * 1000) / 1000}));
+  a.mat.splice(k < 0 ? a.mat.length : k, 0, ...nuevas);
+}
+function panelArmadura(a, k) {
+  if (!a.arm) return `<p class="small mute"><button type="button" class="ghost" data-act="addArm" data-k="${k}">Calcular hierro en barras para este análisis</button></p>`;
+  const R = a.arm, div = divArm(a), u = normU(a.u), P = `apus.${k}.arm`;
+  const sel = (j, l) => `<select data-set="${P}.lin.${j}.t" aria-label="Tipo"><option value="long">Longit.</option><option value="est" ${l.t === 'est' ? 'selected' : ''}>Estribos</option><option value="malla" ${l.t === 'malla' ? 'selected' : ''}>Malla</option></select>`;
+  const dSel = (j, l) => `<select data-set="${P}.lin.${j}.d" data-t="num" aria-label="Diámetro">${Object.keys(KGM).map(d => `<option value="${d}" ${+d === +l.d ? 'selected' : ''}>Ø${d}</option>`).join('')}</select>`;
+  const dato = (j, l) => l.t === 'long' ? `${numIn(`${P}.lin.${j}.n`, l.n)} barras` : l.t === 'est' ? `largo ${numIn(`${P}.lin.${j}.largo`, l.largo)} m c/ ${numIn(`${P}.lin.${j}.sep`, l.sep)} m` : `c/ ${numIn(`${P}.lin.${j}.sep`, l.sep)} m en ${numIn(`${P}.lin.${j}.ancho`, l.ancho ?? 1)} m de ancho`;
+  const kg = sum(R.lin.map(l => barrasMl(l) * 12 * KGM[l.d])) / div;
+  return `<div class="panel soft arm" style="margin-top:12px"><h3 style="margin-top:0">Armadura en barras de 12 m</h3>
+    <p class="small">${esc(R.nota || '')}</p>
+    <div class="grid-f" style="grid-template-columns:repeat(3,minmax(0,1fr));max-width:640px"><label class="f">${u === 'm3' || u === 'm2' ? 'Ancho b (m)' : 'b (m)'}${numIn(`${P}.b`, R.b)}</label><label class="f">${u === 'm3' ? 'Alto / espesor h (m)' : 'h (m)'}${numIn(`${P}.h`, R.h)}</label><label class="f">Descripción<input class="txt" data-set="${P}.nota" value="${esc(R.nota || '')}"></label></div>
+    <div class="scroll"><table><thead><tr><th>Tipo</th><th>Ø</th><th>Datos</th><th class="n">m/ml</th><th class="n">Barras/ml</th><th class="n">Barras/${esc(a.u)}</th><th class="n">kg/${esc(a.u)}</th><th></th></tr></thead><tbody>
+    ${R.lin.map((l, j) => `<tr><td>${sel(j, l)}</td><td>${dSel(j, l)}</td><td style="white-space:nowrap">${dato(j, l)}</td><td class="n">${qty(mPorMl(l))}</td><td class="n">${qty(barrasMl(l))}</td><td class="n">${qty(barrasMl(l) / div)}</td><td class="n">${qty(barrasMl(l) * 12 * KGM[l.d] / div)}</td><td><button class="ghost" data-act="delArm" data-k="${k}" data-j="${j}" aria-label="Quitar">×</button></td></tr>`).join('')}
+    <tr class="tot"><td colspan="6">Total de hierro (control de cuantía)${a.kgCuad ? ` · el cuadernillo indica ${qty(a.kgCuad)} kg por ${esc(a.u)}` : ''}</td><td class="n">${qty(kg)}${a.kgCuad ? ` <span class="tag ${Math.abs(kg / a.kgCuad - 1) > 0.25 ? 'warn' : 'ok'}">${kg >= a.kgCuad ? '+' : ''}${pct(kg / a.kgCuad - 1, 0)}</span>` : ''}</td><td></td></tr>
+    </tbody></table></div>
+    <p class="small mute">Longitudinales: cantidad de barras × 1 m. Estribos: (perímetro + ganchos) ÷ separación. Se suma 5 % por empalmes, se pasa a barras de 12 m y se agrega 3 % de desperdicio${u === 'm3' ? '; por m³ se divide por la sección b × h' : ''}. Las barras se cargan solas en los materiales del análisis.
+    <button type="button" class="ghost" data-act="addArmLin" data-k="${k}">Agregar armadura</button></p></div>`;
+}
 function apuCalc(a, II = insIdx()) {
   const P = S.params, inc = P.incremento || 1;
   const J = Object.fromEntries(S.jornales.map(j => [j.cod, j]));
@@ -398,7 +428,7 @@ views.apu = () => {
       <div class="d">${dif == null ? '' : Math.abs(dif) < 0.001 ? '<span class="tag ok">igual a la planilla</span>' : `<span class="tag warn">planilla ${money2(sel.puHoja)}</span>`}</div></div></div></div>
       <div class="grid-f" style="grid-template-columns:2fr 1fr 1fr"><label class="f">Descripción<input class="txt" data-set="apus.${k}.desc" value="${esc(sel.desc)}"></label><label class="f">Unidad<input class="txt" data-set="apus.${k}.u" value="${esc(sel.u)}"></label><label class="f">Rubro<input class="txt" data-set="apus.${k}.rubro" value="${esc(sel.rubro)}"></label></div>
       <div class="scroll"><table><thead><tr><th>Sección</th><th>Código</th><th>Concepto</th><th>U.</th><th class="n">Coef. (C.C.)</th><th class="n">P.U.</th><th class="n">Parcial</th><th></th></tr></thead><tbody>
-      ${c.mat.map((l, j) => `<tr><td class="small mute">${j ? '' : 'Materiales'}</td><td>${esc(l.cod)}</td><td>${esc(l.desc)}${II[l.cod]?.kgm ? ` <span class="small mute">= ${qty(l.cc * II[l.cod].kgm)} kg · ${qty(l.cc / (II[l.cod].pres || 12))} barras</span>` : ''}${tagPend(II[l.cod] || {})}</td><td>${esc(l.u)}</td><td class="n">${numIn(`apus.${k}.mat.${j}.cc`, l.cc)}</td><td class="n">${money2(l.pu)}</td><td class="n">${money2(l.parc)}</td><td><button class="ghost" data-act="delLinea" data-k="${k}" data-s="mat" data-j="${j}" aria-label="Quitar">×</button></td></tr>`).join('')}
+      ${c.mat.map((l, j) => `<tr><td class="small mute">${j ? '' : 'Materiales'}</td><td>${esc(l.cod)}</td><td>${esc(l.desc)}${II[l.cod]?.kgm ? ` <span class="small mute">= ${qty(l.cc * 12 * II[l.cod].kgm)} kg</span>` : ''}${tagPend(II[l.cod] || {})}</td><td>${esc(l.u)}</td><td class="n">${numIn(`apus.${k}.mat.${j}.cc`, l.cc)}</td><td class="n">${money2(l.pu)}</td><td class="n">${money2(l.parc)}</td><td><button class="ghost" data-act="delLinea" data-k="${k}" data-s="mat" data-j="${j}" aria-label="Quitar">×</button></td></tr>`).join('')}
       <tr><td></td><td colspan="7"><button type="button" class="ghost" data-act="pickLinea" data-k="${k}" data-s="mat">+ Agregar material (buscar)</button></td></tr>
       ${c.mo.map((l, j) => `<tr><td class="small mute">${j ? '' : 'Mano de obra'}</td><td>${esc(l.cod)}</td><td>${esc(l.desc)}${l.sinCargas ? ' <span class="tag">sin cargas sociales</span>' : ''}</td><td>${esc(l.u)}</td><td class="n">${numIn(`apus.${k}.mo.${j}.cc`, l.cc)}</td><td class="n">${money2(l.pu)}</td><td class="n">${money2(l.parc)}</td><td><button class="ghost" data-act="delLinea" data-k="${k}" data-s="mo" data-j="${j}" aria-label="Quitar">×</button></td></tr>`).join('')}
       <tr><td></td><td colspan="7"><button type="button" class="ghost" data-act="pickLinea" data-k="${k}" data-s="mo">+ Agregar mano de obra (buscar)</button></td></tr>
@@ -410,6 +440,7 @@ views.apu = () => {
       <tr><td colspan="6">Gastos impositivos ${pct(S.params.impuestos)}</td><td class="n">${money2(c.t)}</td><td></td></tr>
       <tr class="tot"><td colspan="6">Precio unitario del ítem (sin IVA) · materiales ${money2(c.pumat)} · mano de obra ${money2(c.pumo)}</td><td class="n">${money2(c.pu)}</td><td></td></tr>
       </tbody></table></div>
+      ${/estruct|h°a°|hormig/i.test(sel.rubro + ' ' + sel.desc) || sel.arm ? panelArmadura(sel, k) : ''}
       <p class="small mute">Usado en: ${usado.length ? esc(usado.join(' · ')) : 'ningún presupuesto'}.</p></div>`;
   }
   return head('Análisis de precios unitarios', `${A.length} análisis: ${A.length - nCI} de la planilla 11-2021 y ${nCI} del cuadernillo de incidencias 2010. Elegí uno para ver su desglose y editar coeficientes.`, `${sel ? `<button class="ghost" data-act="dupApu" type="button">Duplicar este análisis</button>` : ''}<button class="ghost" data-act="newApu" type="button">Nuevo análisis</button>`) +
@@ -1264,7 +1295,7 @@ main.addEventListener('change', e => {
   const el = e.target;
   const fz = (el.dataset.set || '').match(/contratos\.(\d+)\.indice$/) || (el.dataset.act === 'coef' && (el.dataset.map || '').match(/contratos\.(\d+)\.indItems$/));
   if (fz) congelarPrecios(O(), O().contratos[+fz[1]]);
-  if (el.dataset.set) { snapshot(); const mp = el.dataset.set.match(/^(insumos|jornales)\.(\d+)\.(pu|basico)$/); if (mp && S[mp[1]][+mp[2]].prop) aprobarPrecio(S[mp[1]][+mp[2]], 'corregido'); setPath(el.dataset.set, el.value, el.dataset.t || (el.tagName === 'SELECT' ? 'text' : el.classList.contains('num') ? 'num' : 'text')); return commit(); }
+  if (el.dataset.set) { snapshot(); const mp = el.dataset.set.match(/^(insumos|jornales)\.(\d+)\.(pu|basico)$/); if (mp && S[mp[1]][+mp[2]].prop) aprobarPrecio(S[mp[1]][+mp[2]], 'corregido'); setPath(el.dataset.set, el.value, el.dataset.t || (el.tagName === 'SELECT' ? 'text' : el.classList.contains('num') ? 'num' : 'text')); const ma = el.dataset.set.match(/^apus\.(\d+)\.arm\./); if (ma) aplicarArmadura(S.apus[+ma[1]]); return commit(); }
   const a = el.dataset.act, o = O();
   if (a === 'coef') {
     snapshot(); const ks = el.dataset.map.split('.'); let m = S; for (const k of ks) m = m[k] ??= {};
@@ -1358,6 +1389,9 @@ main.addEventListener('click', e => {
   else if (a === 'addIndice') { snapshot(); const l = S.indices[S.indices.length - 1]; const [y, m] = l.mes.split('-').map(Number); const d = new Date(y, m, 1); S.indices.push({mes:`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`, valor:l.valor}); commit(); }
   else if (a === 'xlsx') { const d = S.ui.doc; if (xlsx[d.type]) xlsx[d.type](o, d.id); else { const el = $('.doc'), t = (el.querySelector('h1')?.innerText || d.type).replace(/[\\/:*?"<>|]/g, '').trim(); xlsxDesdeDoc(el, `${t} - ${o.nombre.replace(/[\\/:*?"<>|]/g, '')}.xlsx`.slice(0, 120)); } }
   else if (a === 'plantilla') xlsx.plantilla();
+  else if (a === 'addArm') { snapshot(); const ap = S.apus[+b.dataset.k]; ap.arm = {b:0.2, h:0.2, nota:'', lin:[{t:'long', d:12, n:4}, {t:'est', d:6, largo:0.74, sep:0.15}]}; aplicarArmadura(ap); commit(); }
+  else if (a === 'addArmLin') { snapshot(); const ap = S.apus[+b.dataset.k]; ap.arm.lin.push({t:'long', d:8, n:2}); aplicarArmadura(ap); commit(); }
+  else if (a === 'delArm') { snapshot(); const ap = S.apus[+b.dataset.k]; ap.arm.lin.splice(+b.dataset.j, 1); aplicarArmadura(ap); commit(); }
   else if (a === 'limpiarPlan') { snapshot(); o.items.forEach(i => { i.plan = Array(o.semanas).fill(0); }); delete o.planEjemplo; commit(); toast('Plan vacío: todos los ítems en 0 %. Podés deshacer.'); }
   else if (a === 'pickApu') buscarApuItem(b.dataset.path);
   else if (a === 'delItem') eliminarItem(o, b.dataset.cod);

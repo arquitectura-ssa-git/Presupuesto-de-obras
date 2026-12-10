@@ -183,3 +183,4 @@ input:disabled,select:disabled,textarea:disabled{background:var(--soft);color:in
 .picker .list button[aria-pressed="true"]{background:var(--soft);font-weight:600}
 button.xs{min-height:24px;padding:0 7px;margin-left:4px;font-size:14px;line-height:1;color:var(--bad);opacity:.6}button.xs:hover{opacity:1}
 button.danger{color:var(--bad);border-color:currentColor}
+.arm table input.num{width:4.2em;min-width:0;padding:4px 6px}.arm table select{padding:4px 6px}.arm table select{width:auto}.arm table td{white-space:nowrap}

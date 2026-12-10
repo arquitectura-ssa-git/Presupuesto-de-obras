@@ -172,26 +172,58 @@ def main():
         insumos.append({'cod': cod, 'tipo': tipo(n), 'desc': cap(n), 'pres': 1, 'u': UN.get(units[n], units[n].lower()), 'pu': 0,
                         'prop': {'pu': round(pu / IVA, 2), 'fuente': f, 'nota': nota, 'fecha': FECHA}})
     # hierro por diámetro en barras de 12 m (precio por ml); reparto típico del kg del cuadernillo por elemento
-    KGM = {6: 0.222, 8: 0.395, 10: 0.617, 12: 0.888, 16: 1.578, 20: 2.466}
-    BARRA = {6: (7220, 'S'), 8: (12224, 'S'), 10: (19190, 'S'), 12: (26470, 'S'), 16: (46167, 'S'), 20: (70928, 'P')}
+    # Hierro en BARRAS DE 12 m (criterio del estudio): por elemento y diámetro
+    #   m de barra por ml: longitudinales n × 1 m; estribos (perímetro + ganchos) / separación; mallas ancho / separación
+    #   barras por ml = m × 1,05 (empalmes) / 12 × 1,03 (desperdicio); barras por m³ = barras por ml / sección (m²)
+    KGM = {6: 0.222, 8: 0.395, 10: 0.617, 12: 0.888, 16: 1.578, 20: 2.466, 25: 3.853}
+    BARRA = {6: (7220, 'S'), 8: (12224, 'S'), 10: (19190, 'S'), 12: (26470, 'S'), 16: (46167, 'S'), 20: (70928, 'P'), 25: (110800, 'E')}
     for d, (pb, f) in BARRA.items():
-        cod = f'HB{d:02d}'; codigo[f'HIERRO Ø{d}'] = cod
-        insumos.append({'cod': cod, 'tipo': 'Hierros y metales', 'desc': f'Hierro aletado Ø{d} mm (barra de 12 m)', 'pres': 12, 'u': 'ml', 'pu': 0, 'kgm': KGM[d],
-                        'prop': {'pu': round(pb / 12 / IVA, 2), 'fuente': f, 'nota': f'barra de 12 m ${pb:,.0f} con IVA; {KGM[d]} kg/m'.replace(',', '.'), 'fecha': FECHA}})
-    REPARTO = {'4.a': {10: 1}, '4.b': {12: .75, 6: .25}, '4.c': {12: .75, 6: .25}, '4.d': {12: .55, 10: .2, 6: .25}, '4.e': {12: .55, 10: .2, 6: .25},
-               **{c: {8: .64, 6: .36} for c in ['4.f', '4.g', '4.h', '4.i', '4.j', '4.k']}, '4.l': {8: .8, 6: .2}, '4.m': {10: .7, 8: .3}, '4.n': {8: .85, 6: .15},
-               **{c: {10: .5, 8: .3, 6: .2} for c in ['4.ag', '4.ah', '4.ai', '4.aj']}, '4.ak': {10: .7, 8: .3}, '4.al': {8: .7, 6: .3}, '4.am': {10: .7, 6: .3}}
+        cod = f'HB{d:02d}'
+        insumos.append({'cod': cod, 'tipo': 'Hierros y metales', 'desc': f'Hierro aletado ADN-420 Ø{d} mm, barra de 12 m', 'pres': 1, 'u': 'barra', 'pu': 0, 'kgm': KGM[d],
+                        'prop': {'pu': round(pb / IVA, 2), 'fuente': f, 'nota': f'{KGM[d] * 12:.2f} kg por barra'.replace('.', ',') + (' · según Ø20 por peso' if f == 'E' else ''), 'fecha': FECHA}})
+    L = lambda d, n: {'t': 'long', 'd': d, 'n': n}
+    ES = lambda d, largo, sep: {'t': 'est', 'd': d, 'largo': largo, 'sep': sep}
+    MA = lambda d, sep, ancho=1: {'t': 'malla', 'd': d, 'sep': sep, 'ancho': ancho}
+    col = {'b': .2, 'h': .2, 'nota': 'Columna 20×20: 4 Ø12 + estribos Ø6 c/15', 'lin': [L(12, 4), ES(6, .74, .15)]}
+    vig = {'b': .2, 'h': .3, 'nota': 'Viga 20×30: 3 Ø12 inferiores + 2 Ø10 superiores + estribos Ø6 c/15', 'lin': [L(12, 3), L(10, 2), ES(6, .94, .15)]}
+    enc = {'b': .2, 'h': .2, 'nota': 'Encadenado 20×20: 4 Ø8 + estribos Ø6 c/20', 'lin': [L(8, 4), ES(6, .74, .2)]}
+    ARM = {'4.a': {'b': 1, 'h': .4, 'nota': 'Base, por metro de ancho, h 40 cm: parrilla Ø10 c/15 en ambas direcciones', 'lin': [MA(10, .15), MA(10, .15)]},
+           '4.b': col, '4.c': col, '4.d': vig, '4.e': vig, **{c: enc for c in ['4.f', '4.g', '4.h', '4.i', '4.j', '4.k']},
+           '4.l': {'b': 1, 'h': .1, 'nota': 'Losa simple e=10 cm, por metro de ancho: Ø8 c/15 principal + Ø6 c/25 repartición', 'lin': [MA(8, .15), MA(6, .25)]},
+           '4.m': {'b': 1, 'h': .2, 'nota': 'Losa de fundación e=20 cm, por metro de ancho: Ø10 c/15 en ambas direcciones', 'lin': [MA(10, .15), MA(10, .15)]},
+           '4.n': {'b': 1, 'h': .12, 'nota': 'Losa cruzada e=12 cm, por metro de ancho: Ø8 c/15 en ambas direcciones', 'lin': [MA(8, .15), MA(8, .15)]},
+           **{c: {'b': 1, 'h': h, 'nota': f'Losa alivianada e={round(h * 100)} cm, por metro de ancho: nervios c/45 con 2 Ø10 + capa de compresión Ø6 c/25', 'lin': [L(10, 4.44), MA(6, .25)]}
+              for c, h in [('4.ag', .13), ('4.ah', .17), ('4.ai', .23), ('4.aj', .23)]},
+           '4.ak': {'b': 1, 'h': .12, 'nota': 'Escalera, losa e=12 cm por metro de ancho: Ø10 c/15 principal + Ø6 c/20 repartición', 'lin': [MA(10, .15), MA(6, .2)]},
+           '4.al': {'b': 1, 'h': .15, 'nota': 'Tabique o tanque e=15 cm, por metro de largo y 1 m de alto: Ø8 c/20 en ambas caras y direcciones', 'lin': [MA(8, .2), MA(8, .2), MA(8, .2), MA(8, .2)]},
+           '4.am': {'b': .2, 'h': .2, 'nota': 'Dintel 20×20: 4 Ø10 + estribos Ø6 c/15', 'lin': [L(10, 4), ES(6, .74, .15)]}}
+    def barras(arm):
+        out = {}
+        for l in arm['lin']:
+            m = l['n'] if l['t'] == 'long' else l['largo'] / l['sep'] if l['t'] == 'est' else l['ancho'] / l['sep']
+            out[l['d']] = out.get(l['d'], 0) + m * 1.05 / 12 * 1.03
+        return out
     apus = []
     for a in cuad:
         mat, mo = [], []
         for n, u, c in a['lines']:
             if n in MO: mo.append({'cod': MO[n], 'cc': c})
-            elif n == 'HIERRO TORSIONADO' and a['cod'] in REPARTO:
-                for d, sh in REPARTO[a['cod']].items():
-                    mat.append({'cod': f'HB{d:02d}', 'cc': round(c * sh / KGM[d], 2), 'kg': round(c * sh, 2)})
+            elif n == 'HIERRO TORSIONADO' and a['cod'] in ARM:
+                A = ARM[a['cod']]['b'] * ARM[a['cod']]['h']
+                for d, b in barras(ARM[a['cod']]).items(): mat.append({'cod': f'HB{d:02d}', 'cc': round(b / A, 3)})
             else: mat.append({'cod': codigo[ALIAS.get(n, n)], 'cc': c})
-        apus.append({'id': 'CI ' + a['cod'], 'desc': cap(a['desc']), 'u': a['u'].lower(), 'rubro': cap(a['rubro'][1]),
-                     'mat': mat, 'mo': mo, 'eq': [], 'origen': 'Cuadernillo de incidencias 2010'})
+        ap = {'id': 'CI ' + a['cod'], 'desc': cap(a['desc']), 'u': a['u'].lower(), 'rubro': cap(a['rubro'][1]),
+              'mat': mat, 'mo': mo, 'eq': [], 'origen': 'Cuadernillo de incidencias 2010'}
+        if a['cod'] in ARM:
+            arm = ARM[a['cod']]; ap['arm'] = arm; ap['kgCuad'] = next(c for n, u, c in a['lines'] if n == 'HIERRO TORSIONADO')
+            apus.append(ap)
+            A = arm['b'] * arm['h'] if a['u'].lower() == 'm3' else 1
+            ml = {**ap, 'id': ap['id'] + ' ml', 'desc': ap['desc'] + ' – por ml', 'u': 'ml', 'mo': [{**l, 'cc': round(l['cc'] * A, 4)} for l in mo],
+                  'mat': [({**l, 'cc': round(l['cc'] * A, 4)} if not l['cod'].startswith('HB') else None) for l in mat], 'arm': arm, 'kgCuad': ap['kgCuad'] * A}
+            ml['mat'] = [l for l in ml['mat'] if l] + [{'cod': f'HB{d:02d}', 'cc': round(b, 3)} for d, b in barras(arm).items()]
+            if a['u'].lower() == 'm3': apus.append(ml)
+            continue
+        apus.append(ap)
     # mano de obra por tarea (AyC lista 102): precio de la revista, aplicado
     tareas = []
     for ln in (D / 'mo_t.txt').read_text().splitlines():
@@ -224,7 +256,7 @@ def main():
         'PELECAÑO01': (18389 / 25, 'P', 'rollo 25 m'),
     }
     data = {
-        'version': 2, 'fecha': FECHA, 'hierroKg': codigo['HIERRO TORSIONADO'],
+        'version': 3, 'fecha': FECHA, 'hierroKg': codigo['HIERRO TORSIONADO'],
         'fuentes': {k: {'nombre': v[0], 'url': v[1]} for k, v in FUENTES.items()},
         'insumos': insumos, 'apus': apus, 'tareas': tareas, 'ref': ref,
         'jornales': {k: {'pu': v, 'fuente': 'U', 'nota': 'valor hora sin cargas', 'fecha': FECHA} for k, v in jornales.items()},
