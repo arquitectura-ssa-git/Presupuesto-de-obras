@@ -242,6 +242,30 @@ function plan(o = O(), cli = false) {
   if (cli) puntos = (o.generales || []).slice().sort((a, b) => a.n - b.n).map(g => ({w:g.hasta < o.inicio ? 0 : pIdx(o, g.hasta), v:generalCalc(o, g).avAcum, gen:g}));
   return {P, sem, acum, total:cli ? sum(P.rows.map(pv)) : P.total, puntos, real, cli, pv};
 }
+// Al comitente con materiales: mano de obra según el plan (precio al comitente) + compras de materiales en la fecha en que hay que comprarlos
+function planMat(o = O()) {
+  const P = presu(o), W = o.semanas, mo = Array(W).fill(0), mat = Array(W).fill(0), C = compras(o), porW = {};
+  P.rows.forEach(r => (r.it.plan || []).forEach((p, w) => { if (w < W) mo[w] += r.pumo * (r.it.q || 0) * coefCliente(o, r.it) * (p || 0); }));
+  C.forEach(x => { const w = Math.min(W - 1, Math.floor(pIdx(o, x.comprarAntes))); mat[w] += x.costo; (porW[w] ||= []).push(x); });
+  const sem = mo.map((v, w) => v + mat[w]); let ac = 0; const acum = sem.map(v => ac += v);
+  return {mo, mat, sem, acum, total:ac, totMo:sum(mo), totMat:sum(mat), porW, C, puntos:[], antes:C.filter(x => x.comprarAntes < o.inicio).length};
+}
+function planMatHtml(o, doc) {
+  const M = planMat(o), W = o.semanas;
+  return `<div class="chart" data-chart="curva" data-modo="mat"></div>
+  <div class="legend"><span><i style="background:var(--plan)"></i>Mano de obra prevista</span><span><i style="background:var(--brick)"></i>Compras de materiales</span><span><i style="background:var(--plan);height:2px"></i>Acumulado total</span></div>
+  ${doc ? '' : `<div class="figs"><div class="fig-n"><div class="l">Mano de obra</div><div class="v">${money(M.totMo)}</div><div class="d">según el plan, a precio al comitente</div></div><div class="fig-n"><div class="l">Materiales</div><div class="v">${money(M.totMat)}</div><div class="d">${M.C.length} materiales, precio estimado de compra</div></div><div class="fig-n"><div class="l">Total previsto</div><div class="v">${money(M.total)}</div><div class="d">sin IVA</div></div></div>`}
+  ${M.antes ? `<p class="small">${M.antes} materiales hay que comprarlos antes del inicio de obra (${S.params.anticipoCompraDias} días de anticipación): se muestran en ${pL(o).uno.toLowerCase()} 1.</p>` : ''}
+  <h2>Desembolsos ${pL(o).por}</h2><table><thead><tr><th>${pL(o).uno}</th><th>Desde</th><th class="n">Mano de obra</th><th class="n">Materiales</th><th class="n">Total</th><th class="n">Acumulado</th><th class="n">% acum.</th></tr></thead><tbody>
+  ${M.sem.map((v, w) => `<tr><td>${w + 1}</td><td>${fDate(pIni(o, w))}</td><td class="n">${M.mo[w] ? money(M.mo[w]) : ''}</td><td class="n">${M.mat[w] ? money(M.mat[w]) : ''}</td><td class="n">${money(v)}</td><td class="n">${money(M.acum[w])}</td><td class="n">${pct(M.total ? M.acum[w] / M.total : 0)}</td></tr>`).join('')}
+  <tr class="tot"><td colspan="2">Total sin IVA</td><td class="n">${money(M.totMo)}</td><td class="n">${money(M.totMat)}</td><td class="n">${money(M.total)}</td><td></td><td></td></tr></tbody></table>
+  <h2>Plan de compras de materiales</h2>${M.C.length ? `<table><thead><tr><th>Comprar antes del</th><th>Material</th><th class="n">Cantidad</th><th>U.</th><th class="n">Envases</th><th class="n">Costo estimado</th></tr></thead><tbody>
+  ${Object.keys(M.porW).sort((a, b) => a - b).map(w => `<tr class="rub"><td colspan="5">${pL(o).uno} ${+w + 1} · desde ${fDate(pIni(o, +w))}</td><td class="n">${money(M.mat[w])}</td></tr>` + M.porW[w].sort((a, b) => a.comprarAntes < b.comprarAntes ? -1 : 1).map(x => `<tr><td>${fDate(x.comprarAntes)}</td><td>${esc(x.ins.desc)}</td><td class="n">${qty(x.q)}</td><td>${esc(x.ins.u)}</td><td class="n">${x.pres > 1 ? `${x.envases} × ${qty(x.pres)}` : ''}</td><td class="n">${money(x.costo)}</td></tr>`).join('')).join('')}
+  </tbody></table>` : '<p class="small">Esta obra no genera materiales: vinculá análisis de precios a los ítems o agregá materiales a mano en Compras anticipadas.</p>'}
+  <p class="small mute">La mano de obra sigue el plan de trabajo a precios al comitente. Los materiales salen de los análisis de precios y de los agregados a mano en Compras anticipadas, en la fecha en que hay que comprarlos (${S.params.anticipoCompraDias} días antes de su uso), a precio estimado sin IVA.</p>`;
+}
+function vistasPlan(o) { const v = S.ui.vistaPlan || 'obra', bt = (k, l) => `<button type="button" data-act="vistaPlan" data-v="${k}" class="${v === k ? '' : 'ghost'}" aria-pressed="${v === k}">${l}</button>`;
+  return `<div class="tools" role="group" aria-label="Vista del plan" style="margin:4px 0 10px">${bt('obra', 'Obra (costo)')}${bt('cliente', 'Comitente (con índices)')}${bt('materiales', 'Comitente: mano de obra y materiales')}</div>`; }
 function precioBase(c, r) { return c.tipo === 'MO' ? r.pumo : r.pu; }
 function coefContrato(c, cod) { return c.indItems?.[cod] ?? c.indice ?? 1; }
 function precioContrato(c, r) { return precioBase(c, r) * coefContrato(c, r.it.cod); }
@@ -544,11 +568,13 @@ function adicionalesHtml(o, P, apuOpts) {
 }
 
 views.plan = () => {
-  const o = O(), CL = S.ui.vistaPlan === 'cliente', PL = plan(o, CL), W = o.semanas, P = PL.P, pv = PL.pv;
+  const o = O(), MT = S.ui.vistaPlan === 'materiales', CL = S.ui.vistaPlan === 'cliente', PL = plan(o, CL), W = o.semanas, P = PL.P, pv = PL.pv;
   const wk = Array.from({length:W}, (_, w) => w);
+  if (MT) return head('Plan de trabajo y curva de inversión', 'Vista para el comitente: mano de obra según el plan y compras de materiales en la fecha en que hay que hacerlas.',
+    `<button data-doc="plan" data-id="mat">Imprimir mano de obra y materiales</button>`) + vistasPlan(o) + planMatHtml(o, false) + '<p class="small mute">El plan de cada ítem se edita en la vista Obra (costo).</p>';
   return head('Plan de trabajo y curva de inversión', `Cargá el porcentaje de cada ítem ${pL(o).por}. La inversión ${pL(o).adj} sale de multiplicarlo por el parcial del presupuesto.`,
     `<button class="ghost" data-act="limpiarPlan" type="button">Vaciar el plan</button><button data-doc="plan" data-id="${CL ? 'cliente' : ''}">${CL ? 'Imprimir plan y curva del comitente' : 'Imprimir plan y curva'}</button>`) +
-  `<div class="tools" role="group" aria-label="Vista del plan" style="margin:4px 0 10px"><button type="button" data-act="vistaPlan" data-v="obra" class="${CL ? 'ghost' : ''}" aria-pressed="${!CL}">Obra (costo)</button><button type="button" data-act="vistaPlan" data-v="cliente" class="${CL ? '' : 'ghost'}" aria-pressed="${CL}">Comitente (con índices)</button></div>` +
+  vistasPlan(o) +
   (CL ? `<p class="small mute" style="margin-top:0">Mismo plan de avance, valorizado a precios al comitente (presupuesto × índice del estudio). La curva roja es el avance acumulado de cada certificado general: muestra cuánto se le certificó al comitente frente a lo previsto.</p>` : '') +
   `<div class="grid-f" style="max-width:520px"><label class="f">Inicio de obra<input type="date" data-set="${P_('inicio')}" data-t="text" value="${esc(o.inicio)}"></label><label class="f">Planificar por<select data-act="periodo" aria-label="Período del plan"><option value="semana">Semanas</option><option value="quincena" ${isQui(o) ? 'selected' : ''}>Quincenas (14 días)</option><option value="mes" ${isMes(o) ? 'selected' : ''}>Meses</option></select></label><label class="f">Cantidad de ${pL(o).pl}${numIn(P_('semanas'), W)}</label></div>
   <div class="chart" data-chart="curva" data-modo="${CL ? 'cliente' : ''}"></div>
@@ -792,7 +818,8 @@ docs.adicional = (o, n) => { const P = presu(o), x = P.adic.find(y => y.a.n === 
   <tr class="tot"><td></td><td colspan="4">Total adicional sin IVA</td><td class="n">${money(x.total)}</td></tr><tr><td></td><td colspan="4">IVA ${pct(S.params.iva, 0)}</td><td class="n">${money(x.total * S.params.iva)}</td></tr><tr class="tot"><td></td><td colspan="4">Total con IVA</td><td class="n">${money(x.total * (1 + S.params.iva))}</td></tr></tbody></table>
   <table style="margin-top:14px;max-width:420px;margin-left:auto"><tbody><tr><td>Presupuesto base</td><td class="n">${money(P.base.total)}</td></tr>${P.adic.filter(y => y.a.aprobado && y.a.n < a.n).map(y => `<tr><td>Adicional N° ${String(y.a.n).padStart(2, '0')} aprobado</td><td class="n">${money(y.total)}</td></tr>`).join('')}<tr><td>Este adicional</td><td class="n">${money(x.total)}</td></tr></tbody></table>
   <div class="firmas"><div>Dirección técnica</div><div>Aprobación del comitente</div></div>`; };
-docs.plan = (o, modo) => { const CL = modo === 'cliente', PL = plan(o, CL), W = o.semanas, P = PL.P, pv = PL.pv;
+docs.plan = (o, modo) => { if (modo === 'mat') return rotulo(o, 'Plan de mano de obra y compras de materiales', `Inicio ${fDate(o.inicio)} · ${o.semanas} ${pL(o).pl}`) + `<h1>Plan de mano de obra y compras de materiales</h1>` + planMatHtml(o, true);
+  const CL = modo === 'cliente', PL = plan(o, CL), W = o.semanas, P = PL.P, pv = PL.pv;
   return rotulo(o, CL ? 'Plan de trabajo y curva de certificación' : 'Plan de trabajo y curva de inversión', `Inicio ${fDate(o.inicio)} · ${W} ${pL(o).pl}`) + `<h1>${CL ? 'Plan de trabajo y curva de certificación' : 'Plan de trabajo y curva de inversión'}</h1><div class="chart" data-chart="curva" data-modo="${CL ? 'cliente' : ''}"></div>
   <div class="legend"><span><i style="background:var(--plan)"></i>Inversión ${pL(o).adj}</span><span><i style="background:var(--plan);height:2px"></i>Acumulado plan</span>${PL.puntos.length ? `<span><i style="background:var(--brick)"></i>${CL ? 'Certificados generales' : 'Certificado'}</span>` : ''}</div>
   <h2>Plan por rubro</h2><table><thead><tr><th>Rubro</th><th class="n">Monto</th><th style="width:60%">${pL(o).uno} 1 a ${W}</th></tr></thead><tbody>
@@ -1241,7 +1268,7 @@ views.documento = () => {
 
 /* ---------- Gráfico de curva de inversión ---------- */
 function drawCurva(el) {
-  const o = O(), PL = plan(o, el.dataset.modo === 'cliente'), W = o.semanas;
+  const o = O(), MT = el.dataset.modo === 'mat', PL = MT ? planMat(o) : plan(o, el.dataset.modo === 'cliente'), W = o.semanas;
   const draw = () => {
     const Wd = el.clientWidth, H = el.clientHeight; if (!Wd) return;
     const m = {l:Wd < 520 ? 44 : 64, r:Wd < 520 ? 34 : 44, t:16, b:30};
@@ -1251,7 +1278,8 @@ function drawCurva(el) {
     const maxS = Math.max(...PL.sem, 1), bh = ih * 0.38, bw = Math.max(2, iw / W - 3);
     let s = '';
     [0, .25, .5, .75, 1].forEach(f => { const yy = y(f * maxA); s += `<line x1="${m.l}" x2="${Wd - m.r}" y1="${yy}" y2="${yy}" stroke="var(--rule)"/><text x="${m.l - 6}" y="${yy + 4}" text-anchor="end">${(f * maxA / 1e6).toLocaleString('es-AR', {maximumFractionDigits:f * maxA / 1e6 < 10 ? 1 : 0})}M</text><text x="${Wd - m.r + 6}" y="${yy + 4}">${Math.round(f * maxA / T * 100)}%</text>`; });
-    PL.sem.forEach((v, w) => { const h = bh * v / maxS; s += `<rect x="${x(w) + 1.5}" y="${m.t + ih - h}" width="${bw}" height="${h}" fill="var(--plan)" opacity=".35"/>`; });
+    PL.sem.forEach((v, w) => { const h = bh * v / maxS; if (!MT) { s += `<rect x="${x(w) + 1.5}" y="${m.t + ih - h}" width="${bw}" height="${h}" fill="var(--plan)" opacity=".35"/>`; return; }
+      const hm = bh * PL.mo[w] / maxS, ht = bh * PL.mat[w] / maxS; s += `<rect x="${x(w) + 1.5}" y="${m.t + ih - hm}" width="${bw}" height="${hm}" fill="var(--plan)" opacity=".45"/><rect x="${x(w) + 1.5}" y="${m.t + ih - hm - ht}" width="${bw}" height="${ht}" fill="var(--brick)" opacity=".75"/>`; });
     const step = isMes(o) ? (Wd < 520 ? Math.ceil(W / 6) : 1) : (Wd < 520 ? Math.ceil(W / 6) : Math.ceil(W / 14));
     for (let w = 0; w < W; w += step) s += `<text x="${x(w + .5)}" y="${H - 8}" text-anchor="middle">${isMes(o) ? MESES[pDate(pIni(o, w)).getMonth()] : pL(o).c + (w + 1)}</text>`;
     const pts = [[x(0), y(0)], ...PL.acum.map((v, w) => [x(w + 1), y(v)])];
