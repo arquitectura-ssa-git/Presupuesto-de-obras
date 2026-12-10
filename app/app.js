@@ -290,6 +290,8 @@ function compras(o = O()) {
       x.q += l.cc * (it.q || 0); x.semana = Math.min(x.semana, w0 < 0 ? 0 : w0); x.items.push(it.cod);
     }
   }
+  for (const e of o.comprasExtra || []) { const i = II[e.cod]; if (!i || !(e.q > 0)) continue; // materiales agregados a mano al pedido
+    const x = m[e.cod] ||= {ins:i, q:0, semana:9999, items:[]}; x.q += +e.q; x.semana = Math.min(x.semana, +e.semana || 0); x.items.push('a mano'); }
   const inc = S.params.incremento || 1;
   return Object.values(m).map(x => {
     const pres = x.ins.pres > 0 ? x.ins.pres : 1;
@@ -561,6 +563,15 @@ views.plan = () => {
   </tbody></table></div><p class="small mute">Valores en % ${pL(o).por}. Montos en millones de pesos. Al cambiar entre semanas, quincenas y meses, los porcentajes se redistribuyen según los días de cada período.</p>`;
 };
 
+function extrasHtml(o) {
+  const E = o.comprasExtra || [], II = insIdx();
+  return `<details class="panel" style="margin-bottom:12px" ${E.length || S.ui.abrirExtras ? 'open' : ''}><summary><b>Materiales agregados a mano</b> <span class="small mute">${E.length ? `${E.length} materiales` : 'para pedir materiales que no salen de ningún análisis de la obra'}</span></summary>
+    ${E.length ? `<div class="scroll"><table><thead><tr><th>Material</th><th class="n">Cantidad</th><th>U.</th><th>Se necesita en</th><th></th></tr></thead><tbody>
+    ${E.map((e, j) => { const i = II[e.cod]; return `<tr><td>${esc(i?.desc || e.cod)}${i?.borrador ? ' <span class="tag warn">borrador</span>' : ''}</td><td class="n">${numIn(P_('comprasExtra', j, 'q'), e.q)}</td><td>${esc(i?.u || '')}</td>
+      <td><select data-set="${P_('comprasExtra', j, 'semana')}" data-t="num">${Array.from({length:o.semanas}, (_, w) => `<option value="${w}" ${+e.semana === w ? 'selected' : ''}>${pL(o).uno} ${w + 1} · ${fDate(pIni(o, w))}</option>`).join('')}</select></td>
+      <td><button class="ghost" data-act="delExtra" data-j="${j}" aria-label="Quitar">×</button></td></tr>`; }).join('')}</tbody></table></div>` : ''}
+    <p class="small"><button type="button" class="ghost" data-act="addExtra">+ Agregar material al pedido (buscar)</button> <span class="mute">Los materiales de los análisis se calculan solos; acá sumás los que no estén en ningún análisis.</span></p></details>`;
+}
 views.compras = () => {
   const o = O(), L = compras(o);
   const sinApu = o.items.filter(i => i.apu == null).length;
@@ -572,6 +583,7 @@ views.compras = () => {
   (L.length ? `<div class="figs"><div class="fig-n"><div class="l">Materiales a comprar</div><div class="v">${money(total)}</div><div class="d">${L.length} insumos</div></div>
     <div class="fig-n"><div class="l">Comprados o en depósito</div><div class="v">${L.filter(x => ['Comprado', 'En depósito'].includes(x.estado)).length}</div><div class="d">de ${L.length}</div></div>
     <div class="fig-n"><div class="l">Primera entrega en obra</div><div class="v">${fDate(L[0].comprarAntes)}</div><div class="d">${S.params.anticipoCompraDias} días antes de su uso</div></div></div>` : '') +
+  extrasHtml(o) +
   (sinApu ? `<p class="small mute">${sinApu} ítems no tienen análisis de precios vinculado y no generan materiales. Vinculalos en Cómputo y presupuesto.</p>` : '') +
   (L.length ? (() => { const sel = (S.ui.selC ||= []).filter(c => L.some(x => x.ins.cod === c)); S.ui.selC = sel;
     return `<div class="panel soft" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px"><b>${sel.length ? `${sel.length} seleccionados` : 'Seleccioná materiales con las casillas, o un período entero desde su encabezado'}</b>
@@ -1390,6 +1402,9 @@ main.addEventListener('click', e => {
   else if (a === 'addIndice') { snapshot(); const l = S.indices[S.indices.length - 1]; const [y, m] = l.mes.split('-').map(Number); const d = new Date(y, m, 1); S.indices.push({mes:`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`, valor:l.valor}); commit(); }
   else if (a === 'xlsx') { const d = S.ui.doc; if (xlsx[d.type]) xlsx[d.type](o, d.id); else { const el = $('.doc'), t = (el.querySelector('h1')?.innerText || d.type).replace(/[\\/:*?"<>|]/g, '').trim(); xlsxDesdeDoc(el, `${t} - ${o.nombre.replace(/[\\/:*?"<>|]/g, '')}.xlsx`.slice(0, 120)); } }
   else if (a === 'plantilla') xlsx.plantilla();
+  else if (a === 'addExtra') abrirBuscador({titulo:'Agregar material al pedido', lista:S.insumos.map(i => ({id:i.cod, txt:i.desc, sub:`${i.cod} · ${i.tipo} · ${money2(i.pu)}/${i.u}${i.borrador ? ' · borrador' : ''}`})),
+    alElegir:id => { snapshot(); (o.comprasExtra ||= []).push({cod:id, q:1, semana:0}); S.ui.abrirExtras = true; commit(); toast('Material agregado: cargá la cantidad y cuándo se necesita.'); }});
+  else if (a === 'delExtra') { snapshot(); o.comprasExtra.splice(+b.dataset.j, 1); commit(); }
   else if (a === 'addArm') { snapshot(); const ap = S.apus[+b.dataset.k]; ap.arm = {b:0.2, h:0.2, nota:'', lin:[{t:'long', d:12, n:4}, {t:'est', d:6, largo:0.74, sep:0.15}]}; aplicarArmadura(ap); commit(); }
   else if (a === 'addArmLin') { snapshot(); const ap = S.apus[+b.dataset.k]; ap.arm.lin.push({t:'long', d:8, n:2}); aplicarArmadura(ap); commit(); }
   else if (a === 'delArm') { snapshot(); const ap = S.apus[+b.dataset.k]; ap.arm.lin.splice(+b.dataset.j, 1); aplicarArmadura(ap); commit(); }
