@@ -187,7 +187,7 @@ function precioItem(it, A, II) {
 }
 function presu(o = O(), libre = false) {
   const A = apuIdx(), II = insIdx(), B = libre ? null : {...(o.bloqueo?.precios || {}), ...Object.assign({}, ...(o.adicionales || []).filter(a => a.aprobado).map(a => a.precios || {}))};
-  const rows = o.items.map(it => { const p = B?.[it.cod] ? {...B[it.cod], pu:B[it.cod].pumat + B[it.cod].pumo, desdeApu:it.apu != null} : precioItem(it, A, II); return {it, ...p, parc:p.pu * (it.q || 0), parcMat:p.pumat * (it.q || 0), parcMo:p.pumo * (it.q || 0)}; });
+  const rows = o.items.map(it => { let p = B?.[it.cod] ? {...B[it.cod], pu:B[it.cod].pumat + B[it.cod].pumo, desdeApu:it.apu != null} : precioItem(it, A, II); if (o.soloMO && !B?.[it.cod]) p = {...p, pumat:0, pu:p.pumo}; return {it, ...p, parc:p.pu * (it.q || 0), parcMat:p.pumat * (it.q || 0), parcMo:p.pumo * (it.q || 0)}; });
   const total = sum(rows.map(r => r.parc));
   const porRubro = o.rubros.map(r => { const rr = rows.filter(x => x.it.rubro === r.cod); return {r, rows:rr, total:sum(rr.map(x => x.parc))}; }).filter(x => x.rows.length);
   const bRows = rows.filter(r => !r.it.adic), bTotal = sum(bRows.map(r => r.parc));
@@ -436,7 +436,7 @@ views.presupuesto = () => {
     `<button data-doc="presupuesto" data-id="${CL ? 'cliente' : ''}">${CL ? 'Imprimir presupuesto al comitente' : 'Imprimir presupuesto'}</button><button class="ghost" data-act="csv" type="button">Copiar CSV</button>${L ? '' : '<button class="ghost" data-act="addItem" type="button">Agregar ítem</button>'}<label class="btn ghost" title="Excel (.xlsx) o CSV con descripción, unidad y cantidad">Importar cómputo (Excel)<input type="file" accept=".xlsx,.csv,.txt,.xls,.pdf" data-act="impComputo" hidden></label><button class="ghost" data-act="plantilla" type="button">Plantilla Excel</button><button class="${L ? 'brick' : 'ghost'}" data-act="bloqueo" type="button" aria-pressed="${L}">${L ? '🔒 Desbloquear presupuesto' : 'Bloquear presupuesto'}</button>`) +
   (L ? `<div class="panel soft" style="margin-bottom:12px"><b>Presupuesto bloqueado el ${fDate(o.bloqueo.fecha)} por ${money(o.bloqueo.total)} sin IVA.</b> Los cambios de precios en insumos, jornales o análisis no lo modifican, y no se pueden editar cantidades ni precios. Contratos, certificados y curva usan estos precios.${Math.abs(libre - PB.total) > 1 ? ` <span class="small">Con los precios actuales el base daría ${money(libre)} (${libre > PB.total ? '+' : ''}${pct(libre / PB.total - 1, 1)}).</span>` : ''}</div>` : '') +
   `<div class="grid-f"><label class="f">Obra<input class="txt" data-set="${P_('nombre')}" value="${esc(o.nombre)}"></label><label class="f">Comitente<input class="txt" data-set="${P_('comitente')}" value="${esc(o.comitente)}"></label>
-   <label class="f">Ubicación<input class="txt" data-set="${P_('ubicacion')}" value="${esc(o.ubicacion)}"></label><label class="f">Superficie (m²)${numIn(P_('sup'), o.sup)}</label></div>
+   <label class="f">Ubicación<input class="txt" data-set="${P_('ubicacion')}" value="${esc(o.ubicacion)}"></label><label class="f">Superficie (m²)${numIn(P_('sup'), o.sup)}</label><label class="f">Alcance<select data-set="${P_('soloMO')}" data-t="bool" ${dis}><option value="0">Materiales y mano de obra</option><option value="1" ${o.soloMO ? 'selected' : ''}>Solo mano de obra (materiales a cargo del comitente)</option></select></label></div>
   <div class="tools" role="group" aria-label="Vista del presupuesto" style="margin:4px 0 10px"><button type="button" data-act="vistaP" data-v="base" class="${CL ? 'ghost' : ''}" aria-pressed="${!CL}">Costo (base)</button><button type="button" data-act="vistaP" data-v="cliente" class="${CL ? '' : 'ghost'}" aria-pressed="${CL}">Al comitente (con índices)</button></div>
   ${CL ? clienteTabla(o, P) : `<div class="scroll" style="max-height:70vh"><table><thead><tr><th>N°</th><th>Ítem</th><th>U.</th><th class="n">Cómputo</th><th>Análisis</th><th class="n">P.U. material</th><th class="n">P.U. mano de obra</th><th class="n">Parcial</th><th class="n">Incid.</th>${hasG ? '<th class="n">Gasto real</th><th class="n">Desvío</th>' : ''}</tr></thead><tbody>
   ${PB.porRubro.map(g => `<tr class="rub"><td>${esc(g.r.cod)}</td><td colspan="6">${esc(g.r.nombre)}</td><td class="n">${money(g.total)}</td><td class="n">${pct(PB.total ? g.total / PB.total : 0)}</td>${hasG ? '<td></td><td></td>' : ''}</tr>` +
@@ -957,10 +957,10 @@ const numCel = v => typeof v === 'number' ? v : /^\s*-?[\d.,\s]+\s*$/.test(Strin
 function interpretarComputo(rows) {
   rows = rows.map(r => r.map(c => typeof c === 'string' ? c.trim() : c)).filter(r => r.some(c => c !== ''));
   const pat = {desc:/desc|concepto|detalle|designaci|tarea|trabajo|partida/i, u:/^(u|un|und|unid|unidad|u\.?\s*m\.?|um)\.?$|unidad/i, q:/cant|c[oó]mputo|metrado|^q$|medici/i,
-    cod:/^(n[°ºo]?\.?|nro\.?|c[oó]d(igo)?\.?|[ií]tem|#)$/i, rubro:/^rubro/i, pu:/precio|^p\.?\s*u/i};
+    cod:/^(n[°ºo]?\.?|nro\.?|c[oó]d(igo)?\.?|[ií]tem|#)$/i, rubro:/^rubro/i, apu:/an[aá]lisis|^apu/i, pumo:/mano de obra|^p\.?\s*u\.?\s*m\.?\s*o|^m\.?\s*o\.?$/i, pumat:/material/i, pu:/precio|^p\.?\s*u/i};
   let H = -1, col = {};
   for (let i = 0; i < Math.min(rows.length, 20) && H < 0; i++) { const c = {};
-    rows[i].forEach((v, j) => { if (typeof v !== 'string') return; for (const k of ['rubro', 'cod', 'u', 'q', 'pu', 'desc']) if (c[k] == null && pat[k].test(v)) { c[k] = j; break; } });
+    rows[i].forEach((v, j) => { if (typeof v !== 'string') return; for (const k of ['rubro', 'cod', 'u', 'q', 'apu', 'pumo', 'pumat', 'pu', 'desc']) if (c[k] == null && pat[k].test(v)) { c[k] = j; break; } });
     if (c.desc != null && (c.q != null || c.u != null)) { H = i; col = c; } }
   if (H < 0) { // sin encabezados: la columna de texto más larga es la descripción; la numérica más a la derecha la cantidad
     const W = Math.max(...rows.map(r => r.length)), len = Array(W).fill(0), nums = Array(W).fill(0), cortos = Array(W).fill(0);
@@ -978,9 +978,10 @@ function interpretarComputo(rows) {
     if (/^(sub)?total/i.test(desc)) continue;
     if (!q && !u) { rub = rubroDe(desc.replace(/^\s*[\d.]+\s*[-–.)]?\s*/, '')); continue; }
     if (!rub) rub = rubroDe('General');
-    items.push({rubro:rub.cod, codOrig:col.cod != null ? String(r[col.cod] ?? '') : '', desc, u:normU(u) || 'u', q:q || 0, pu:col.pu != null ? numCel(r[col.pu]) || 0 : 0});
+    items.push({rubro:rub.cod, codOrig:col.cod != null ? String(r[col.cod] ?? '') : '', desc, u:normU(u) || 'u', q:q || 0, pu:col.pu != null ? numCel(r[col.pu]) || 0 : 0,
+      apuF:col.apu != null ? String(r[col.apu] ?? '').trim() : '', pumat:col.pumat != null ? numCel(r[col.pumat]) || 0 : null, pumo:col.pumo != null ? numCel(r[col.pumo]) || 0 : null});
   }
-  return {rubros, items, columnas:col};
+  return {rubros, items, columnas:col, soloMO:col.pumo != null && col.pumat == null && col.pu == null};
 }
 // asignación automática del análisis más parecido (palabras en común pesadas por rareza + unidad)
 const sinTilde = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -1009,17 +1010,22 @@ async function importarComputo(file) {
   const C = interpretarComputo(rows);
   if (!C.items.length) return toast('No encontré ítems con descripción y cantidad en la primera hoja. Probá con la plantilla.');
   const IX = indiceApus();
-  C.items.forEach(it => { it.rubroNombre = C.rubros.find(r => r.cod === it.rubro)?.nombre; it.sug = sugerirApus(it, IX); const b = it.sug[0], A = b && S.apus.find(x => String(x.id) === b.id); it.apu = b && b.s >= 0.45 && (normU(A.u) === normU(it.u) || b.s >= 0.8) ? b.id : ''; });
+  C.items.forEach(it => { it.rubroNombre = C.rubros.find(r => r.cod === it.rubro)?.nombre; it.sug = sugerirApus(it, IX); const b = it.sug[0], A = b && S.apus.find(x => String(x.id) === b.id);
+    const fa = it.apuF && S.apus.find(x => sinTilde(String(x.id)) === sinTilde(it.apuF) || sinTilde(String(x.id)) === sinTilde('CI ' + it.apuF));
+    if (fa) { it.apu = String(fa.id); if (!it.sug.some(x => x.id === it.apu)) it.sug.unshift({id:it.apu, s:1}); }
+    else if (it.pu || it.pumo || it.pumat) it.apu = '';
+    else it.apu = b && b.s >= 0.45 && (normU(A.u) === normU(it.u) || b.s >= 0.8) ? b.id : ''; });
   S.ui.imp = {archivo:file.name, nombre:file.name.replace(/\.\w+$/, ''), destino:'nueva', ...C};
   modalImport();
 }
 function modalImport() {
   const I = S.ui.imp, A = apuIdx(), II = insIdx(), o = O(), asig = I.items.filter(i => i.apu).length;
-  const opt = it => `<option value="">Precio manual${it.pu ? ` (${money(it.pu)} del archivo)` : ''}</option>${it.sug.map(x => `<option value="${esc(x.id)}" ${x.id === it.apu ? 'selected' : ''}>${Math.round(Math.min(1, x.s) * 100)} % · ${esc(A[x.id].desc.slice(0, 60))} · ${esc(A[x.id].u)} · ${money(apuCalc(A[x.id], II).pu)}</option>`).join('')}${it.apu && !it.sug.some(x => x.id === it.apu) ? `<option value="${esc(it.apu)}" selected>${esc(A[it.apu]?.desc || it.apu)}</option>` : ''}<option value="__buscar">🔍 Buscar otro análisis por palabras…</option>`;
+  const opt = it => `<option value="">Precio manual${it.pu || it.pumo || it.pumat ? ` (${money((it.pumat || 0) + (it.pumo || 0) || it.pu)} del archivo)` : ''}</option>${it.sug.map(x => `<option value="${esc(x.id)}" ${x.id === it.apu ? 'selected' : ''}>${Math.round(Math.min(1, x.s) * 100)} % · ${esc(A[x.id].desc.slice(0, 60))} · ${esc(A[x.id].u)} · ${money(apuCalc(A[x.id], II).pu)}</option>`).join('')}${it.apu && !it.sug.some(x => x.id === it.apu) ? `<option value="${esc(it.apu)}" selected>${esc(A[it.apu]?.desc || it.apu)}</option>` : ''}<option value="__buscar">🔍 Buscar otro análisis por palabras…</option>`;
   const m = $('#modal'); m.hidden = false;
   m.innerHTML = `<div class="box wide" role="dialog" aria-modal="true" aria-label="Importar cómputo"><h2 style="margin-top:0">Importar cómputo</h2>
     <p class="small">${esc(I.archivo)}: <b>${I.items.length} ítems</b> en ${I.rubros.length} rubros. A <b>${asig}</b> les asigné el análisis de precios más parecido; el porcentaje indica cuánto se parecen. Revisá los que quedaron en precio manual o con porcentaje bajo: en cada fila tenés las 5 mejores opciones, y después podés elegir cualquier otro análisis en Cómputo y presupuesto.</p>
     <div class="grid-f" style="grid-template-columns:1fr 1fr;margin:8px 0"><label class="f">Destino<select data-i="destino"><option value="nueva">Obra nueva</option><option value="actual" ${I.destino === 'actual' ? 'selected' : ''} ${o.bloqueo ? 'disabled' : ''}>Agregar a ${esc(o.nombre)}${o.bloqueo ? ' (bloqueada)' : ''}</option></select></label>
+      <label class="f" style="flex-direction:row;align-items:center;gap:8px;grid-column:1/-1"><input type="checkbox" style="width:20px;height:20px;min-height:0;flex:none" data-i="soloMO" ${I.soloMO ? 'checked' : ''}> Presupuesto solo de mano de obra (de los análisis se toma solo la mano de obra; materiales a cargo del comitente)</label>
       ${I.destino === 'nueva' ? `<label class="f">Nombre de la obra<input class="txt" data-i="nombre" value="${esc(I.nombre)}"></label>` : '<span></span>'}</div>
     <div class="scroll" style="max-height:52vh"><table><thead><tr><th>Rubro</th><th>Ítem</th><th>U.</th><th class="n">Cantidad</th><th>Análisis de precios</th></tr></thead><tbody>
     ${I.items.map((it, k) => `<tr><td class="small">${esc(I.rubros.find(r => r.cod === it.rubro)?.nombre || '')}</td><td class="small">${it.codOrig ? `<span class="mute">${esc(it.codOrig)}</span> ` : ''}${esc(it.desc)}</td><td>${esc(it.u)}</td><td class="n">${qty(it.q)}</td>
@@ -1036,8 +1042,9 @@ function confirmarImport() {
   I.rubros.forEach(r => { let x = o.rubros.find(y => y.nombre.toLowerCase() === r.nombre.toLowerCase());
     if (!x) { x = {cod:String(Math.max(0, ...o.rubros.map(y => +y.cod).filter(Number.isFinite)) + 1), nombre:r.nombre}; o.rubros.push(x); } mapR[r.cod] = x.cod; });
   for (const it of I.items) { const rc = mapR[it.rubro], n = o.items.filter(i => i.rubro === rc).length + 1;
-    o.items.push({cod:`${rc}.${n}`, rubro:rc, desc:it.desc, u:it.u, q:it.q, apu:it.apu || null, pumat:it.apu ? 0 : it.pu || 0, pumo:0, plan:planUniforme(o.semanas, 1, o.semanas)}); }
-  const n = I.items.length, sin = I.items.filter(i => !i.apu && !i.pu).length;
+    o.items.push({cod:`${rc}.${n}`, rubro:rc, desc:it.desc, u:it.u, q:it.q, apu:it.apu || null, pumat:it.apu ? 0 : it.pumat ?? (it.pumo != null ? 0 : it.pu || 0), pumo:it.apu ? 0 : it.pumo ?? 0, plan:planUniforme(o.semanas, 1, o.semanas)}); }
+  if (I.soloMO) o.soloMO = true;
+  const n = I.items.length, sin = I.items.filter(i => !i.apu && !i.pu && !i.pumo && !i.pumat).length;
   delete S.ui.imp; $('#modal').hidden = true; location.hash = 'presupuesto'; commit();
   toast(`${n} ítems importados en ${o.nombre}.${sin ? ` ${sin} quedaron sin precio: asignales un análisis o cargá el precio.` : ''}`);
 }
@@ -1396,6 +1403,7 @@ $('#modal').addEventListener('change', e => {
   const di = e.target.dataset.i;
   if (di === 'destino') { S.ui.imp.destino = e.target.value; return modalImport(); }
   if (di === 'nombre') { S.ui.imp.nombre = e.target.value; return; }
+  if (di === 'soloMO') { S.ui.imp.soloMO = e.target.checked; return; }
   if (di === 'apu') { const it = S.ui.imp.items[+e.target.dataset.k];
     if (e.target.value === '__buscar') { const L = listaApus(); return abrirBuscador({titulo:`Análisis para: ${it.desc}`, ayuda:`Ítem en ${it.u}.`, lista:L, u:normU(it.u), actual:it.apu, alElegir:id => { it.apu = id; modalImport(); }}); }
     it.apu = e.target.value; return modalImport(); }
