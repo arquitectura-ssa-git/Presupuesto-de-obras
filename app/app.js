@@ -364,7 +364,7 @@ views.insumos = () => {
     ${S.indices.map((x, k) => `<tr><td>${esc(x.mes)}</td><td class="n">${numIn(`indices.${k}.valor`, x.valor)}</td></tr>`).join('')}</tbody></table></div>
     <p class="small mute">Fuente: revista AyC nov-2026, valor del m² de construcción en Tucumán. <button class="ghost" data-act="addIndice" type="button">Agregar mes</button></p></section></div>
   <h2>Materiales <span class="mute small">${S.insumos.length} insumos</span></h2>
-  <div class="tools" style="margin:8px 0"><input id="qIns" type="search" placeholder="Buscar insumo, código o tipo" value="${esc(S.ui.qIns || '')}" style="min-width:260px"><button class="ghost" data-act="addInsumo" type="button">Agregar insumo</button></div>
+  <div class="tools" style="margin:8px 0"><input id="qIns" type="search" placeholder="Buscar insumo, código o tipo" value="${esc(S.ui.qIns || '')}" style="min-width:260px"><button class="ghost" data-act="addInsumo" type="button">Agregar insumo</button><label class="btn" title="Excel (.xlsx) o CSV con descripción y precio">Importar lista de precios (Excel)<input type="file" accept=".xlsx,.csv,.txt,.xls,.pdf" data-act="impLista" hidden></label></div>
   <div class="scroll" style="max-height:65vh"><table><thead><tr><th>Código</th><th>Tipo</th><th>Insumo</th><th>U.</th><th class="n">Presentación</th><th class="n">P.U. sin IVA</th><th class="n">Precio envase</th><th class="n">En APU</th></tr></thead><tbody>
   ${lista.map(({i, k}) => `<tr><td>${esc(i.cod)}</td><td class="small">${esc(i.tipo)}</td><td><input class="txt" data-set="insumos.${k}.desc" value="${esc(i.desc)}"></td><td>${esc(i.u)}</td><td class="n">${numIn(`insumos.${k}.pres`, i.pres)}</td><td class="n">${numIn(`insumos.${k}.pu`, i.pu)}${tagPend(i)}</td><td class="n">${money(i.pu * (i.pres || 1))}</td><td class="n">${usos[i.cod] || ''}</td></tr>`).join('')}
   </tbody></table></div>
@@ -987,7 +987,7 @@ const sinTilde = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLower
 const STOP = new Set('de del la el en con y a para por los las x sobre sin tipo e al o u cm mm m2 m3 ml segun'.split(' '));
 function tokens(s) {
   s = sinTilde(s).replace(/h°\s*a°|hºaº|h\.a\./g, ' hormigon armado ').replace(/h°|hº/g, ' hormigon ').replace(/\blad\b\.?/g, ' ladrillo ').replace(/\bc\//g, ' con ').replace(/\bs\//g, ' sobre ')
-    .replace(/\b0[.,](\d{2})\b/g, ' $1cm ').replace(/(\d+)\s+cm\b/g, '$1cm').replace(/porcell?anato/g, 'porcelanato').replace(/\//g, ' ').replace(/\bmamp\b\.?/g, ' mamposteria ').replace(/\bimperm\b\.?/g, ' impermeable ').replace(/\bcielorrasos?\b/g, ' cielorraso ').replace(/\bpint\b\.?/g, ' pintura ');
+    .replace(/\b0[.,](\d{2})\b/g, ' $1cm ').replace(/(\d+)\s*(cm|mm)\b/g, '$1$2').replace(/porcell?anato/g, 'porcelanato').replace(/\//g, ' ').replace(/\bmamp\b\.?/g, ' mamposteria ').replace(/\bimperm\b\.?/g, ' impermeable ').replace(/\bcielorrasos?\b/g, ' cielorraso ').replace(/\bpint\b\.?/g, ' pintura ').replace(/\bmemb\b\.?/g, ' membrana ').replace(/\balum\b\.?/g, ' aluminio ').replace(/\bgalv\b\.?/g, ' galvanizado ').replace(/\bpoliest\b\.?/g, ' poliestireno ').replace(/\basfaltica\b/g, ' asfaltico ');
   return [...new Set(s.split(/[^a-z0-9ñ:]+/).map(t => t.replace(/(es|s)$/, t.length > 4 ? '' : '$1')).filter(t => t.length > 1 && !STOP.has(t)))];
 }
 function indiceApus() {
@@ -1068,7 +1068,7 @@ function pintarBuscador() {
       : '<p class="small" style="padding:10px">No hay resultados. Probá con menos palabras o con otra forma de escribirla (por ejemplo "lad" o "ladrillo").</p>');
   $('#bcnt').textContent = q ? `${L.length} resultados${L.length > ver.length ? ` (se muestran ${ver.length}: agregá palabras para afinar)` : ''}` : `${PK.lista.length} en total`;
 }
-function cerrarBuscador(id) { const cb = PK?.alElegir; PK = null; $('#modal').hidden = true; $('#modal').innerHTML = ''; if (id !== undefined && cb) cb(id); else if (S.ui.imp) modalImport(); }
+function cerrarBuscador(id) { const cb = PK?.alElegir; PK = null; $('#modal').hidden = true; $('#modal').innerHTML = ''; if (id !== undefined && cb) cb(id); else if (S.ui.imp) modalImport(); else if (S.ui.lista) modalLista(); }
 const listaApus = () => { const II = insIdx(); return [{id:'', txt:'Precio manual (sin análisis)', sub:'cargás materiales y mano de obra a mano'},
   ...S.apus.map(a => ({id:String(a.id), u:a.u, txt:a.desc, sub:`${String(a.id).startsWith('CI ') ? 'Cuadernillo' : 'Planilla'} N° ${a.id} · ${a.rubro} · ${money(apuCalc(a, II).pu)}/${a.u}`}))]; };
 function buscarApuItem(path) {
@@ -1081,6 +1081,90 @@ function buscarLinea(k, sec) {
   const L = sec === 'mat' ? S.insumos.map(i => ({id:i.cod, txt:i.desc, sub:`${i.cod} · ${i.tipo} · ${money2(i.pu)}/${i.u}`}))
     : S.jornales.map(j => ({id:j.cod, txt:j.desc, sub:`${j.grupo ? 'Mano de obra por tarea AyC · ' + (j.rubro || '') : 'Jornal'} · ${money2(jornalHora(j))}/${j.u || 'hs'}${j.cs === false ? ' · sin cargas' : ''}`}));
   abrirBuscador({titulo:sec === 'mat' ? 'Agregar material' : 'Agregar mano de obra', lista:L, alElegir:id => { snapshot(); S.apus[k][sec].push({cod:id, cc:1}); commit(); }});
+}
+
+/* ---------- Importar lista de precios de materiales (Excel o CSV) ---------- */
+function interpretarLista(rows) {
+  rows = rows.map(r => r.map(c => typeof c === 'string' ? c.trim() : c)).filter(r => r.some(c => c !== ''));
+  const pat = {desc:/desc|producto|material|art[ií]culo|detalle|concepto|nombre/i, cod:/^(c[oó]d(igo)?\.?|art\.?|sku|ref\.?)$/i, u:/^(u|un|und|unid|unidad|u\.?\s*m\.?|medida|presentaci[oó]n)\.?$/i, pu:/precio|importe|valor|\$|^p\.?\s*u|lista|costo/i};
+  let H = -1, col = {}, conIva = null;
+  for (let i = 0; i < Math.min(rows.length, 20) && H < 0; i++) { const c = {}, precios = [];
+    rows[i].forEach((v, j) => { if (typeof v !== 'string') return; if (pat.pu.test(v) && !pat.desc.test(v)) precios.push([j, v]); else for (const k of ['cod', 'u', 'desc']) if (c[k] == null && pat[k].test(v)) { c[k] = j; break; } });
+    if (c.desc != null && precios.length) { H = i; col = c;
+      const sin = precios.find(([, v]) => /s\/\s*iva|sin\s*iva|neto/i.test(v)), con = precios.find(([, v]) => /c\/\s*iva|con\s*iva|final/i.test(v));
+      const el = sin || precios[0]; col.pu = el[0]; conIva = sin ? false : con && el === con ? true : null; } }
+  if (H < 0) { const W = Math.max(...rows.map(r => r.length)), len = Array(W).fill(0), nums = Array(W).fill(0);
+    rows.forEach(r => r.forEach((v, j) => { if (numCel(v) != null) nums[j]++; else if (v !== '') len[j] += String(v).length; }));
+    col.desc = len.indexOf(Math.max(...len)); const nn = nums.map((c, j) => j > col.desc ? c : -1); col.pu = nn.lastIndexOf(Math.max(...nn)); }
+  const L = [];
+  for (const r of rows.slice(H + 1)) { const desc = String(r[col.desc] ?? '').trim(), pu = numCel(r[col.pu]);
+    if (!desc || !(pu > 0)) continue;
+    L.push({cod:col.cod != null ? String(r[col.cod] ?? '').trim() : '', desc, u:col.u != null ? String(r[col.u] ?? '').trim() : '', precio:pu}); }
+  return {filas:L, conIva};
+}
+function indiceInsumos() {
+  const docs = S.insumos.map(i => ({i, t:tokens(i.desc + ' ' + i.tipo)})), df = {};
+  docs.forEach(d => d.t.forEach(t => df[t] = (df[t] || 0) + 1));
+  return {docs, idf:t => Math.log(1 + docs.length / (df[t] || 0.5))};
+}
+function sugerirInsumos(f, IX, n = 5) {
+  const T = tokens(sinTilde(f.desc).replace(/\d+(?:[.,]\d+)?\s*(kg|kilos?|lts?|litros?|l|m3|m2|mts?|m)\b/g, ' ').replace(/\b(x|bolsa|rollo|barra|lata|balde|pack|caja)\b/g, ' ')), tot = sum(T.map(IX.idf)) || 1;
+  return IX.docs.map(d => { const w = sum(T.filter(t => d.t.includes(t)).map(IX.idf)); return {cod:d.i.cod, s:0.6 * w / tot + 0.4 * w / (sum(d.t.map(IX.idf)) || 1)}; })
+    .filter(x => x.s > 0.2).sort((a, b) => b.s - a.s).slice(0, n);
+}
+// contenido del envase leído del nombre: "x 25 kg", "30kg", "20 lts"; barras de hierro "8 mm x 12 m" pasan a kg
+function contenido(desc) {
+  const d = sinTilde(desc), M = [...d.matchAll(/(\d+(?:[.,]\d+)?)\s*(kg|kilos?|lts?|litros?|l|m3|m2|mts?|m)\b/g)].filter(m => !/^\d+\s*mm/.test(m[0]));
+  const hb = d.match(/(\d+(?:[.,]\d+)?)\s*mm\b.*?(\d+(?:[.,]\d+)?)\s*(m|mts?)\b/);
+  if (/hierro|barra|acero/.test(d) && hb) { const di = parseNum(hb[1]), lg = parseNum(hb[2]); return {auto:true, q:Math.round(di * di / 162 * lg * 1000) / 1000, u:'kg', txt:`barra Ø${di} de ${lg} m = ${qty(di * di / 162 * lg)} kg`}; }
+  const m = M.at(-1); if (!m) return null; const u = normU(m[2].replace(/kilos?/, 'kg').replace(/litros?/, 'l').replace(/^lts?$/, 'l'));
+  return {auto:true, q:parseNum(m[1]), u, txt:`${m[1]} ${u} (del nombre)`};
+}
+const baseDe = (f, i) => { const c = f.cont; if (c && c.q > 0 && unidadIgual(c.u, i.u) && !unidadIgual(f.u, i.u)) return 'contenido'; return (i.pres || 1) > 1 && !unidadIgual(f.u, i.u) ? 'envase' : 'unidad'; };
+const unidadIgual = (a, b) => { const x = normU(a), y = normU(b); return !!x && (x === y || (x === 'l' && y === 'lts') || (x === 'lts' && y === 'l')); };
+async function importarLista(file) {
+  if (/\.pdf$/i.test(file.name)) return toast('Los PDF no se pueden leer acá: exportalo a Excel o pasámelo por el chat.');
+  if (/\.xls$/i.test(file.name)) return toast('Es un Excel antiguo (.xls): abrilo y guardalo como .xlsx.');
+  const buf = await file.arrayBuffer(), rows = /\.(csv|txt)$/i.test(file.name) ? leerCsv(new TextDecoder().decode(buf)) : await leerXlsx(buf);
+  const {filas, conIva} = interpretarLista(rows);
+  if (!filas.length) return toast('No encontré filas con descripción y precio en la primera hoja.');
+  const II = insIdx(), IX = indiceInsumos();
+  filas.forEach(f => { f.cont = contenido(f.desc); f.sug = sugerirInsumos(f, IX); const ex = f.cod && II[f.cod];
+    f.dest = ex ? f.cod : f.sug[0]?.s >= 0.5 ? f.sug[0].cod : '';
+    const i = II[f.dest]; f.base = i ? baseDe(f, i) : 'unidad'; });
+  S.ui.lista = {archivo:file.name, fuente:file.name.replace(/\.\w+$/, ''), conIva:conIva ?? false, ver:'rec', filas};
+  modalLista();
+}
+const puLista = (L, f) => { const i = insIdx()[f.dest], p = f.precio / (L.conIva ? 1 + S.params.iva : 1); return f.dest === '__nuevo' || !i ? p : f.base === 'envase' ? p / (i.pres || 1) : f.base === 'contenido' && f.cont?.q ? p / f.cont.q : p; };
+function modalLista() {
+  const L = S.ui.lista, II = insIdx(), rec = L.filas.filter(f => f.dest && f.dest !== '__nuevo').length, nue = L.filas.filter(f => f.dest === '__nuevo').length;
+  const vis = L.filas.map((f, k) => ({f, k})).filter(({f}) => L.ver === 'todos' || (L.ver === 'rec') === !!f.dest), ver = vis.slice(0, 300);
+  const btn = (v, l) => `<button type="button" class="ghost" data-l="ver" data-v="${v}" aria-pressed="${L.ver === v}">${l}</button>`;
+  const opt = f => `<option value="">No usar</option><option value="__nuevo" ${f.dest === '__nuevo' ? 'selected' : ''}>Crear insumo nuevo</option>${f.sug.map(x => `<option value="${esc(x.cod)}" ${x.cod === f.dest ? 'selected' : ''}>${Math.round(Math.min(1, x.s) * 100)} % · ${esc(II[x.cod].desc.slice(0, 50))} (${esc(II[x.cod].u)})</option>`).join('')}${f.dest && f.dest !== '__nuevo' && !f.sug.some(x => x.cod === f.dest) ? `<option value="${esc(f.dest)}" selected>${esc(II[f.dest]?.desc || f.dest)}</option>` : ''}<option value="__buscar">🔍 Buscar otro insumo…</option>`;
+  const m = $('#modal'); m.hidden = false;
+  m.innerHTML = `<div class="box wide" role="dialog" aria-modal="true" aria-label="Importar lista de precios"><h2 style="margin-top:0">Importar lista de precios</h2>
+    <p class="small">${esc(L.archivo)}: <b>${L.filas.length} productos</b> con precio. Reconocí <b>${rec}</b> como insumos que ya tenés (por código o por nombre). Revisá la columna Variación: una diferencia muy grande suele indicar que el precio es por envase y no por unidad, o al revés. Los que no reconocí quedan sin usar; podés asignarlos a un insumo o crearlos nuevos.</p>
+    <div class="grid-f" style="grid-template-columns:2fr 1fr;margin:8px 0"><label class="f">Proveedor o fuente<input class="txt" data-l="fuente" value="${esc(L.fuente)}"></label>
+      <label class="f" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" style="width:20px;height:20px;min-height:0;flex:none" data-l="iva" ${L.conIva ? 'checked' : ''}> Los precios de la lista incluyen IVA (se descuenta ${pct(S.params.iva, 0)})</label></div>
+    <div class="tools" style="margin:6px 0">${btn('rec', `Reconocidos (${L.filas.filter(f => f.dest).length})`)}${btn('no', `No reconocidos (${L.filas.filter(f => !f.dest).length})`)}${btn('todos', `Todos (${L.filas.length})`)}
+      ${L.ver === 'no' ? '<button type="button" class="ghost" data-l="crearTodos">Crear todos como insumos nuevos</button>' : ''}</div>
+    <div class="scroll" style="max-height:48vh"><table><thead><tr><th>Producto de la lista</th><th>U.</th><th class="n">Precio lista</th><th>Insumo de la app</th><th>El precio es por</th><th class="n">Actual</th><th class="n">Nuevo (sin IVA)</th><th class="n">Variación</th></tr></thead><tbody>
+    ${ver.map(({f, k}) => { const i = II[f.dest], nu = puLista(L, f), v = i && i.pu ? nu / i.pu - 1 : null;
+      return `<tr><td class="small">${f.cod ? `<span class="mute">${esc(f.cod)}</span> ` : ''}${esc(f.desc)}</td><td>${esc(f.u)}</td><td class="n">${money2(f.precio)}</td>
+      <td><select data-l="dest" data-k="${k}" style="max-width:300px">${opt(f)}</select></td>
+      <td>${i ? `<select data-l="base" data-k="${k}"><option value="unidad">${esc(i.u)}</option><option value="envase" ${f.base === 'envase' ? 'selected' : ''} ${(i.pres || 1) === 1 ? 'disabled' : ''}>envase de ${qty(i.pres || 1)} ${esc(i.u)}</option><option value="contenido" ${f.base === 'contenido' ? 'selected' : ''}>${f.cont?.auto ? esc(f.cont.txt) : 'otra cantidad…'}</option></select>${f.base === 'contenido' ? ` <input class="num" style="width:6em" inputmode="decimal" data-l="contQ" data-k="${k}" value="${esc(inNum(f.cont?.q || 1))}" aria-label="Cantidad de ${esc(i.u)} que trae"> ${esc(i.u)}` : ''}` : '<span class="mute small">—</span>'}</td>
+      <td class="n">${i ? money2(i.pu) : ''}</td><td class="n">${f.dest ? money2(nu) : ''}</td>
+      <td class="n ${v != null && Math.abs(v) > 0.5 ? 'over' : ''}">${v == null ? '' : (v > 0 ? '+' : '') + pct(v, 0)}</td></tr>`; }).join('')}
+    </tbody></table></div>${vis.length > ver.length ? `<p class="small mute">Se muestran ${ver.length} de ${vis.length}.</p>` : ''}
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="ghost" data-m="close" type="button">Cancelar</button><button data-l="ok" type="button">Aplicar ${rec + nue} precios</button></div></div>`;
+}
+function aplicarLista() {
+  const L = S.ui.lista, II = insIdx(), fe = today(); let act = 0, nue = 0; snapshot();
+  for (const f of L.filas) { if (!f.dest) continue; const pu = Math.round(puLista(L, f) * 100) / 100;
+    if (f.dest === '__nuevo') { S.insumos.push({cod:'L' + (Date.now() + nue).toString(36).toUpperCase(), tipo:L.fuente || 'Lista de precios', desc:f.desc, pres:1, u:normU(f.u) || 'u', pu, aprob:{fecha:fe, fuente:L.fuente, como:'lista'}}); nue++; continue; }
+    const i = II[f.dest]; if (!i) continue; (i.hist ||= []).push({fecha:fe, pu:i.pu}); i.pu = pu; delete i.prop; i.aprob = {fecha:fe, fuente:L.fuente, como:'lista'}; act++; }
+  delete S.ui.lista; $('#modal').hidden = true; commit();
+  toast(`Lista de precios "${L.fuente}": ${act} precios actualizados${nue ? ` y ${nue} insumos nuevos` : ''}. Los presupuestos bloqueados no cambian. Podés deshacer.`);
 }
 
 views.documento = () => {
@@ -1177,6 +1261,7 @@ main.addEventListener('change', e => {
     const it = o.items.find(i => i.cod === el.dataset.cod); if (it && v - it.q > 1e-6) toast(`Atención: el ítem ${it.cod} supera el 100 % de su cantidad.`);
     return commit();
   }
+  if (a === 'impLista') { const f = el.files[0]; el.value = ''; if (f) importarLista(f).catch(err => toast('No se pudo leer el archivo: ' + err.message)); return; }
   if (a === 'impComputo') { const f = el.files[0]; el.value = ''; if (f) importarComputo(f).catch(err => toast('No se pudo leer el archivo: ' + err.message)); return; }
   if (a === 'pendPu') { snapshot(); const x = pendDe(el.dataset.t2, el.dataset.cod), v = parseNum(el.value); if (el.dataset.t2 === 'jor') x.basico = v; else x.pu = v; aprobarPrecio(x, 'corregido'); toast(`${x.desc}: aprobado con ${money2(v)}.`); return commit(); }
   if (el.id === 'apuOrig') { S.ui.apuOrig = el.value; return queueRender(); }
@@ -1267,15 +1352,29 @@ $('#undoBtn').addEventListener('click', () => { const t = hist.pop(); if (!t) re
 $('#menuBtn').addEventListener('click', () => {
   const m = $('#modal'); m.hidden = false;
   m.innerHTML = `<div class="box" role="dialog" aria-modal="true" aria-label="Datos"><h2 style="margin-top:0">Datos</h2><p class="small mute">Los cambios se guardan en este navegador. Exportá un respaldo para pasarlos a otra computadora.</p>
-  <div style="display:grid;gap:8px;margin-top:12px"><button data-m="new" type="button">Nueva obra vacía</button><button class="ghost" data-m="dup" type="button">Duplicar la obra actual</button><label class="btn ghost" style="justify-content:center">Nueva obra desde Excel (cómputo)<input type="file" accept=".xlsx,.csv,.txt,.xls,.pdf" data-m="impComputo" hidden></label><button class="ghost" data-m="exp" type="button">Exportar respaldo (.json)</button>
+  <div style="display:grid;gap:8px;margin-top:12px"><button data-m="new" type="button">Nueva obra vacía</button><button class="ghost" data-m="dup" type="button">Duplicar la obra actual</button><label class="btn ghost" style="justify-content:center">Nueva obra desde Excel (cómputo)<input type="file" accept=".xlsx,.csv,.txt,.xls,.pdf" data-m="impComputo" hidden></label><button class="ghost" data-m="exp" type="button">Exportar respaldo (.json)</button><button class="ghost danger" data-m="delObra" type="button">Eliminar la obra actual…</button>
   <label class="btn ghost" style="justify-content:center">Importar respaldo<input type="file" accept=".json,application/json" data-m="imp" hidden></label>
   <button class="ghost" data-m="reset" type="button">Volver a los datos de las planillas</button><button class="ghost" data-m="close" type="button">Cerrar</button></div></div>`;
 });
+function confirmarBorrarObra() {
+  const o = O(), m = $('#modal');
+  if (S.obras.length < 2) { m.hidden = true; return toast('Es la única obra: creá otra antes de eliminarla.'); }
+  m.innerHTML = `<div class="box" role="dialog" aria-modal="true" aria-label="Eliminar obra"><h2 style="margin-top:0">¿Eliminar "${esc(o.nombre)}"?</h2>
+    <p>Se borran su cómputo y presupuesto, adicionales, plan, contratos, órdenes y certificados (${o.items.length} ítems, ${o.contratos.length} contratos, ${o.certificados.length} certificados). Los análisis de precios e insumos no se tocan.</p>
+    <p class="small mute">Podés recuperarla con Deshacer mientras no cierres la página. Para guardarla aparte, exportá un respaldo antes.</p>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="ghost" data-m="close" type="button">Cancelar</button><button class="brick" data-m="delObraOk" type="button">Eliminar obra</button></div></div>`;
+}
 $('#modal').addEventListener('click', e => {
   if (e.target.dataset?.i === 'ok') return confirmarImport();
+  const lb = e.target.closest?.('[data-l]')?.dataset.l;
+  if (lb === 'ok') return aplicarLista();
+  if (lb === 'ver') { S.ui.lista.ver = e.target.closest('[data-l]').dataset.v; return modalLista(); }
+  if (lb === 'crearTodos') { S.ui.lista.filas.forEach(f => { if (!f.dest) f.dest = '__nuevo'; }); S.ui.lista.ver = 'todos'; return modalLista(); }
+  if (e.target.dataset?.m === 'delObra') return confirmarBorrarObra();
+  if (e.target.dataset?.m === 'delObraOk') { const o = O(); if (S.obras.length < 2) return; snapshot(); S.obras.splice(S.obras.indexOf(o), 1); S.obraId = S.obras[0].id; $('#modal').hidden = true; location.hash = 'inicio'; commit(); return toast(`Obra "${o.nombre}" eliminada. Podés deshacer.`); }
   const pk = e.target.closest?.('[data-pk]'); if (pk && PK) return cerrarBuscador(pk.dataset.pk === 'pick' ? pk.dataset.id : undefined);
   if (PK && e.target.id === 'modal') return cerrarBuscador();
-  const k = e.target.dataset?.m; if (e.target.id === 'modal' || k === 'close') { $('#modal').hidden = true; if (S.ui.imp) delete S.ui.imp; return; } if (!k || k === 'imp' || k === 'impComputo') return;
+  const k = e.target.dataset?.m; if (e.target.id === 'modal' || k === 'close') { $('#modal').hidden = true; if (S.ui.imp) delete S.ui.imp; if (S.ui.lista) delete S.ui.lista; return; } if (!k || k === 'imp' || k === 'impComputo') return;
   const o = O();
   if (k === 'new') { snapshot(); const id = 'o' + Date.now().toString(36); S.obras.push({id, nombre:'Obra nueva', etapa:'', comitente:'', ubicacion:'San Miguel de Tucumán', sup:0, fechaPresu:today(), inicio:today(), semanas:12, rubros:[{cod:'1', nombre:'Trabajos preliminares'}], items:[], contratos:[], certificados:[], ordenes:[], generales:[], indCliente:{general:1, rubros:{}, items:{}}, compras:{}, gastos:{}, specs:{}, obs:['Los precios no incluyen IVA.']}); S.obraId = id; location.hash = 'presupuesto'; }
   if (k === 'dup') { snapshot(); const c = JSON.parse(JSON.stringify(o)); c.id = 'o' + Date.now().toString(36); c.nombre += ' (copia)'; c.bloqueo = null; c.certificados = []; c.generales = []; S.obras.push(c); S.obraId = c.id; }
@@ -1286,6 +1385,14 @@ $('#modal').addEventListener('click', e => {
 $('#modal').addEventListener('input', e => { if (e.target.id === 'bq' && PK) { PK.q = e.target.value; pintarBuscador(); } });
 $('#modal').addEventListener('keydown', e => { if (e.target.id === 'bq' && e.key === 'Enter') { const f = $('#bres [data-pk=pick]'); if (f) { e.preventDefault(); cerrarBuscador(f.dataset.id); } } });
 $('#modal').addEventListener('change', e => {
+  const dl = e.target.dataset.l, LL = S.ui.lista;
+  if (dl === 'fuente') { LL.fuente = e.target.value; return; }
+  if (dl === 'iva') { LL.conIva = e.target.checked; return modalLista(); }
+  if (dl === 'base') { const f = LL.filas[+e.target.dataset.k]; f.base = e.target.value; if (f.base === 'contenido' && !f.cont) f.cont = {q:1, txt:'otra cantidad'}; return modalLista(); }
+  if (dl === 'contQ') { const f = LL.filas[+e.target.dataset.k]; f.cont = {...(f.cont || {}), q:parseNum(e.target.value) || 1}; return modalLista(); }
+  if (dl === 'dest') { const f = LL.filas[+e.target.dataset.k];
+    if (e.target.value === '__buscar') return abrirBuscador({titulo:`Insumo para: ${f.desc}`, lista:S.insumos.map(i => ({id:i.cod, txt:i.desc, sub:`${i.cod} · ${i.tipo} · ${money2(i.pu)}/${i.u}`})), alElegir:id => { f.dest = id; f.base = baseDe(f, insIdx()[id]); modalLista(); }});
+    f.dest = e.target.value; const i = insIdx()[f.dest]; if (i) f.base = baseDe(f, i); return modalLista(); }
   const di = e.target.dataset.i;
   if (di === 'destino') { S.ui.imp.destino = e.target.value; return modalImport(); }
   if (di === 'nombre') { S.ui.imp.nombre = e.target.value; return; }
