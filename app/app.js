@@ -407,7 +407,7 @@ views.apu = () => {
       </tbody></table></div>
       <p class="small mute">Usado en: ${usado.length ? esc(usado.join(' · ')) : 'ningún presupuesto'}.</p></div>`;
   }
-  return head('Análisis de precios unitarios', `${A.length} análisis: ${A.length - nCI} de la planilla 11-2021 y ${nCI} del cuadernillo de incidencias 2010. Elegí uno para ver su desglose y editar coeficientes.`, `<button class="ghost" data-act="newApu" type="button">Nuevo análisis</button>`) +
+  return head('Análisis de precios unitarios', `${A.length} análisis: ${A.length - nCI} de la planilla 11-2021 y ${nCI} del cuadernillo de incidencias 2010. Elegí uno para ver su desglose y editar coeficientes.`, `${sel ? `<button class="ghost" data-act="dupApu" type="button">Duplicar este análisis</button>` : ''}<button class="ghost" data-act="newApu" type="button">Nuevo análisis</button>`) +
   `<div class="cols-31"><div><input id="qApu" type="search" placeholder="Buscar análisis" value="${esc(S.ui.qApu || '')}" style="width:100%;margin-bottom:6px"><select id="apuOrig" style="width:100%;margin-bottom:8px" aria-label="Origen"><option value="">Todos los análisis (${A.length})</option><option value="pl" ${org === 'pl' ? 'selected' : ''}>Planilla 11-2021 (${A.length - nCI})</option><option value="ci" ${org === 'ci' ? 'selected' : ''}>Cuadernillo de incidencias (${nCI})</option></select><div class="list">${lista.map(a => `<button type="button" data-apu="${esc(a.id)}" aria-pressed="${a === sel}">${esc(a.desc)}<small>N° ${esc(a.id)} · ${esc(a.rubro)} · ${money(apuCalc(a, II).pu)}/${esc(a.u)}</small></button>`).join('')}</div></div>${det}</div>
   <details class="panel" style="margin-top:16px" ${qr ? 'open' : ''}><summary><b>Costos de referencia AyC nov-2026</b> <span class="small mute">${(S.refAyC || []).length} ítems · análisis promedio con 120 % de cargas sociales, a consumidor final (Saksonoff)</span></summary>
     <p class="small mute">Para comparar con nuestros análisis: son precios de costo con IVA, sin gastos generales ni beneficio.</p>
@@ -1313,6 +1313,10 @@ main.addEventListener('click', e => {
   if (a === 'back') { location.hash = S.ui.doc?.from || 'inicio'; }
   else if (a === 'print') { try { window.print(); } catch (err) { toast('La impresión no está disponible en esta vista previa.'); } }
   else if (a === 'delLinea') { snapshot(); S.apus[+b.dataset.k][b.dataset.s].splice(+b.dataset.j, 1); commit(); }
+  else if (a === 'dupApu') { const src = S.apus.find(x => String(x.id) === String(S.ui.apu)) || S.apus[0]; if (!src) return; snapshot();
+    const id = Math.max(0, ...S.apus.map(x => +x.id).filter(Number.isFinite)) + 1, c = JSON.parse(JSON.stringify(src));
+    Object.assign(c, {id, desc:src.desc + ' (copia)', puHoja:0, origen:`Copia de ${src.id}`}); S.apus.push(c); S.ui.apu = String(id); S.ui.qApu = ''; S.ui.apuOrig = '';
+    commit(); toast(`Análisis N° ${id} creado como copia de ${src.id}. Cambiale la descripción y los coeficientes.`); }
   else if (a === 'newApu') { snapshot(); const id = Math.max(0, ...S.apus.map(x => +x.id).filter(Number.isFinite)) + 1; S.apus.push({id, desc:'Nuevo análisis', u:'m2', rubro:'Obra civil', mat:[], mo:[], eq:[], puHoja:0}); S.ui.apu = String(id); commit(); }
   else if (a === 'bulkEstado' || a === 'bulkProv') { const v = a === 'bulkEstado' ? $('#bulkEstado').value : $('#bulkProv').value.trim(); if (a === 'bulkProv' && !v) return toast('Escribí el nombre del proveedor.');
     snapshot(); S.ui.selC.forEach(c => { o.compras[c] ||= {}; o.compras[c][a === 'bulkEstado' ? 'estado' : 'proveedor'] = v; }); toast(`${S.ui.selC.length} materiales actualizados.`); commit(); }
