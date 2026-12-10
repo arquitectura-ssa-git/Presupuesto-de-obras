@@ -570,12 +570,13 @@ function adicionalesHtml(o, P, apuOpts) {
 views.plan = () => {
   const o = O(), MT = S.ui.vistaPlan === 'materiales', CL = S.ui.vistaPlan === 'cliente', PL = plan(o, CL), W = o.semanas, P = PL.P, pv = PL.pv;
   const wk = Array.from({length:W}, (_, w) => w);
-  if (MT) return head('Plan de trabajo y curva de inversión', 'Vista para el comitente: mano de obra según el plan y compras de materiales en la fecha en que hay que hacerlas.',
-    `<button data-doc="plan" data-id="mat">Imprimir mano de obra y materiales</button>`) + vistasPlan(o) + planMatHtml(o, false) + '<p class="small mute">El plan de cada ítem se edita en la vista Obra (costo).</p>';
-  return head('Plan de trabajo y curva de inversión', `Cargá el porcentaje de cada ítem ${pL(o).por}. La inversión ${pL(o).adj} sale de multiplicarlo por el parcial del presupuesto.`,
-    `<button class="ghost" data-act="limpiarPlan" type="button">Vaciar el plan</button><button data-doc="plan" data-id="${CL ? 'cliente' : ''}">${CL ? 'Imprimir plan y curva del comitente' : 'Imprimir plan y curva'}</button>`) +
+  const SUB = 'Avance previsto por ítem e inversión por período.';
+  if (MT) return head('Plan de trabajo y curva de inversión', SUB,
+    `<button data-doc="plan" data-id="mat">Imprimir</button>`) + vistasPlan(o) + '<p class="small mute" style="margin-top:0">Vista para el comitente: mano de obra según el plan y compras de materiales en la fecha en que hay que hacerlas.</p>' + planMatHtml(o, false) + '<p class="small mute">El plan de cada ítem se edita en la vista Obra (costo).</p>';
+  return head('Plan de trabajo y curva de inversión', SUB,
+    `<button data-doc="plan" data-id="${CL ? 'cliente' : ''}">Imprimir</button>`) +
   vistasPlan(o) +
-  (CL ? `<p class="small mute" style="margin-top:0">Mismo plan de avance, valorizado a precios al comitente (presupuesto × índice del estudio). La curva roja es el avance acumulado de cada certificado general: muestra cuánto se le certificó al comitente frente a lo previsto.</p>` : '') +
+  (CL ? `<p class="small mute" style="margin-top:0">Mismo plan de avance, valorizado a precios al comitente (presupuesto × índice del estudio). La curva roja es el avance acumulado de cada certificado general: muestra cuánto se le certificó al comitente frente a lo previsto.</p>` : `<p class="small mute" style="margin-top:0">Cargá el porcentaje de cada ítem ${pL(o).por}. La inversión ${pL(o).adj} sale de multiplicarlo por el parcial del presupuesto. <button class="ghost" data-act="limpiarPlan" type="button">Vaciar el plan</button></p>`) +
   `<div class="grid-f" style="max-width:520px"><label class="f">Inicio de obra<input type="date" data-set="${P_('inicio')}" data-t="text" value="${esc(o.inicio)}"></label><label class="f">Planificar por<select data-act="periodo" aria-label="Período del plan"><option value="semana">Semanas</option><option value="quincena" ${isQui(o) ? 'selected' : ''}>Quincenas (14 días)</option><option value="mes" ${isMes(o) ? 'selected' : ''}>Meses</option></select></label><label class="f">Cantidad de ${pL(o).pl}${numIn(P_('semanas'), W)}</label></div>
   <div class="chart" data-chart="curva" data-modo="${CL ? 'cliente' : ''}"></div>
   <div class="legend"><span><i style="background:var(--plan)"></i>${CL ? 'Certificación al comitente prevista' : `Inversión ${pL(o).adj} planificada`}</span><span><i style="background:var(--plan);height:2px"></i>Acumulado plan</span>${PL.puntos.length ? `<span><i style="background:var(--brick)"></i>${CL ? 'Certificados generales (acumulado)' : 'Acumulado certificado'}</span>` : ''}</div>
