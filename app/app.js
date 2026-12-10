@@ -349,7 +349,7 @@ views.insumos = () => {
   const usos = {}; S.apus.forEach(a => a.mat.forEach(l => usos[l.cod] = (usos[l.cod] || 0) + 1));
   const lista = S.insumos.map((i, k) => ({i, k})).filter(({i}) => coincide(i.desc + ' ' + i.cod + ' ' + i.tipo, q));
   const prm = [['cargasSociales','Cargas sociales','65 %'],['gg','Gastos generales','10 %'],['gf','Gastos financieros','3 %'],['beneficio','Beneficio','10 %'],['impuestos','Gastos impositivos (sin IVA)','3,61 %'],['iva','IVA','21 %']];
-  const qt = (S.ui.qTar || '').toLowerCase(), tareas = S.jornales.map((j, k) => ({j, k})).filter(({j}) => j.grupo === 'AyC');
+  const qt = (S.ui.qTar || '').toLowerCase(), tareas = S.jornales.map((j, k) => ({j, k})).filter(({j}) => j.grupo);
   const tarVis = tareas.filter(({j}) => coincide(j.desc + ' ' + j.rubro, qt));
   return head('Insumos y jornales', 'Precios base de materiales y mano de obra. Todo análisis de precios y presupuesto se recalcula al cambiarlos.') + panelPendientes() +
   `<div class="cols"><section class="panel"><h3>Parámetros de precio</h3>
@@ -370,9 +370,9 @@ views.insumos = () => {
   </tbody></table></div>
   <h2>Mano de obra por tarea <span class="mute small">${tareas.length} tareas · revista AyC nov-2026, lista N° 102</span></h2>
   <p class="small mute">Precios de mano de obra por unidad de tarea (sin materiales), para comparar cotizaciones de contratistas o usarlos en un análisis como mano de obra sin cargas sociales.</p>
-  <div class="tools" style="margin:8px 0"><input id="qTar" type="search" placeholder="Buscar tarea o rubro" value="${esc(S.ui.qTar || '')}" style="min-width:260px"></div>
+  <div class="tools" style="margin:8px 0"><input id="qTar" type="search" placeholder="Buscar tarea o rubro" value="${esc(S.ui.qTar || '')}" style="min-width:260px"><label class="btn" title="Excel (.xlsx) o CSV con descripción y precio">Importar lista de mano de obra (Excel)<input type="file" accept=".xlsx,.csv,.txt,.xls,.pdf" data-act="impListaMO" hidden></label></div>
   <div class="scroll" style="max-height:55vh"><table><thead><tr><th>Código</th><th>Rubro</th><th>Tarea</th><th>U.</th><th class="n">Precio</th></tr></thead><tbody>
-  ${tarVis.map(({j, k}) => `<tr><td>${esc(j.cod)}</td><td class="small">${esc(j.rubro)}</td><td class="small">${esc(j.desc)}</td><td>${esc(j.u)}</td><td class="n">${numIn(`jornales.${k}.basico`, j.basico)}</td></tr>`).join('')}
+  ${tarVis.map(({j, k}) => `<tr><td>${esc(j.cod)}</td><td class="small">${esc(j.rubro)}</td><td class="small">${esc(j.desc)}</td><td>${esc(j.u)}</td><td class="n">${numIn(`jornales.${k}.basico`, j.basico)}${j.aprob?.como === 'lista' ? ` <span class="tag ok" title="Actualizado el ${fDate(j.aprob.fecha)}">${esc(j.aprob.fuente)}</span>` : ''}</td></tr>`).join('')}
   </tbody></table></div>`;
 };
 
@@ -1090,10 +1090,13 @@ function buscarLinea(k, sec) {
   abrirBuscador({titulo:sec === 'mat' ? 'Agregar material' : 'Agregar mano de obra', lista:L, alElegir:id => { snapshot(); S.apus[k][sec].push({cod:id, cc:1}); commit(); }});
 }
 
-/* ---------- Importar lista de precios de materiales (Excel o CSV) ---------- */
+/* ---------- Importar lista de precios de materiales o de mano de obra por tarea (Excel o CSV) ---------- */
+const objsLista = () => S.ui.lista?.tipo === 'tar' ? S.jornales.filter(j => j.grupo).map(j => ({cod:j.cod, desc:j.desc, tipo:j.rubro || '', u:j.u, pu:j.basico, pres:1, ref:j})) : S.insumos;
+const idxLista = () => Object.fromEntries(objsLista().map(x => [x.cod, x]));
+
 function interpretarLista(rows) {
   rows = rows.map(r => r.map(c => typeof c === 'string' ? c.trim() : c)).filter(r => r.some(c => c !== ''));
-  const pat = {desc:/desc|producto|material|art[ií]culo|detalle|concepto|nombre/i, cod:/^(c[oó]d(igo)?\.?|art\.?|sku|ref\.?)$/i, u:/^(u|un|und|unid|unidad|u\.?\s*m\.?|medida|presentaci[oó]n)\.?$/i, pu:/precio|importe|valor|\$|^p\.?\s*u|lista|costo/i};
+  const pat = {desc:/desc|producto|material|art[ií]culo|detalle|concepto|nombre|tarea|trabajo|[ií]tem/i, cod:/^(c[oó]d(igo)?\.?|art\.?|sku|ref\.?)$/i, u:/^(u|un|und|unid|unidad|u\.?\s*m\.?|medida|presentaci[oó]n)\.?$/i, pu:/precio|importe|valor|\$|^p\.?\s*u|lista|costo/i};
   let H = -1, col = {}, conIva = null;
   for (let i = 0; i < Math.min(rows.length, 20) && H < 0; i++) { const c = {}, precios = [];
     rows[i].forEach((v, j) => { if (typeof v !== 'string') return; if (pat.pu.test(v) && !pat.desc.test(v)) precios.push([j, v]); else for (const k of ['cod', 'u', 'desc']) if (c[k] == null && pat[k].test(v)) { c[k] = j; break; } });
@@ -1110,7 +1113,7 @@ function interpretarLista(rows) {
   return {filas:L, conIva};
 }
 function indiceInsumos() {
-  const docs = S.insumos.map(i => ({i, t:tokens(i.desc + ' ' + i.tipo)})), df = {};
+  const docs = objsLista().map(i => ({i, t:tokens(i.desc + ' ' + i.tipo)})), df = {};
   docs.forEach(d => d.t.forEach(t => df[t] = (df[t] || 0) + 1));
   return {docs, idf:t => Math.log(1 + docs.length / (df[t] || 0.5))};
 }
@@ -1129,49 +1132,51 @@ function contenido(desc) {
 }
 const baseDe = (f, i) => { const c = f.cont; if (c && c.q > 0 && unidadIgual(c.u, i.u) && !unidadIgual(f.u, i.u)) return 'contenido'; return (i.pres || 1) > 1 && !unidadIgual(f.u, i.u) ? 'envase' : 'unidad'; };
 const unidadIgual = (a, b) => { const x = normU(a), y = normU(b); return !!x && (x === y || (x === 'l' && y === 'lts') || (x === 'lts' && y === 'l')); };
-async function importarLista(file) {
+async function importarLista(file, tipo = 'ins') {
+  S.ui.lista = {tipo};
   if (/\.pdf$/i.test(file.name)) return toast('Los PDF no se pueden leer acá: exportalo a Excel o pasámelo por el chat.');
   if (/\.xls$/i.test(file.name)) return toast('Es un Excel antiguo (.xls): abrilo y guardalo como .xlsx.');
   const buf = await file.arrayBuffer(), rows = /\.(csv|txt)$/i.test(file.name) ? leerCsv(new TextDecoder().decode(buf)) : await leerXlsx(buf);
   const {filas, conIva} = interpretarLista(rows);
   if (!filas.length) return toast('No encontré filas con descripción y precio en la primera hoja.');
-  const II = insIdx(), IX = indiceInsumos();
+  const II = idxLista(), IX = indiceInsumos();
   filas.forEach(f => { f.cont = contenido(f.desc); f.sug = sugerirInsumos(f, IX); const ex = f.cod && II[f.cod];
     f.dest = ex ? f.cod : f.sug[0]?.s >= 0.5 ? f.sug[0].cod : '';
     const i = II[f.dest]; f.base = i ? baseDe(f, i) : 'unidad'; });
-  S.ui.lista = {archivo:file.name, fuente:file.name.replace(/\.\w+$/, ''), conIva:conIva ?? false, ver:'rec', filas};
+  S.ui.lista = {tipo, archivo:file.name, fuente:file.name.replace(/\.\w+$/, ''), conIva:conIva ?? false, ver:'rec', filas};
   modalLista();
 }
-const puLista = (L, f) => { const i = insIdx()[f.dest], p = f.precio / (L.conIva ? 1 + S.params.iva : 1); return f.dest === '__nuevo' || !i ? p : f.base === 'envase' ? p / (i.pres || 1) : f.base === 'contenido' && f.cont?.q ? p / f.cont.q : p; };
+const puLista = (L, f) => { const i = idxLista()[f.dest], p = f.precio / (L.conIva ? 1 + S.params.iva : 1); return f.dest === '__nuevo' || !i ? p : f.base === 'envase' ? p / (i.pres || 1) : f.base === 'contenido' && f.cont?.q ? p / f.cont.q : p; };
 function modalLista() {
-  const L = S.ui.lista, II = insIdx(), rec = L.filas.filter(f => f.dest && f.dest !== '__nuevo').length, nue = L.filas.filter(f => f.dest === '__nuevo').length;
+  const L = S.ui.lista, II = idxLista(), rec = L.filas.filter(f => f.dest && f.dest !== '__nuevo').length, nue = L.filas.filter(f => f.dest === '__nuevo').length;
   const vis = L.filas.map((f, k) => ({f, k})).filter(({f}) => L.ver === 'todos' || (L.ver === 'rec') === !!f.dest), ver = vis.slice(0, 300);
   const btn = (v, l) => `<button type="button" class="ghost" data-l="ver" data-v="${v}" aria-pressed="${L.ver === v}">${l}</button>`;
-  const opt = f => `<option value="">No usar</option><option value="__nuevo" ${f.dest === '__nuevo' ? 'selected' : ''}>Crear insumo nuevo</option>${f.sug.map(x => `<option value="${esc(x.cod)}" ${x.cod === f.dest ? 'selected' : ''}>${Math.round(Math.min(1, x.s) * 100)} % · ${esc(II[x.cod].desc.slice(0, 50))} (${esc(II[x.cod].u)})</option>`).join('')}${f.dest && f.dest !== '__nuevo' && !f.sug.some(x => x.cod === f.dest) ? `<option value="${esc(f.dest)}" selected>${esc(II[f.dest]?.desc || f.dest)}</option>` : ''}<option value="__buscar">🔍 Buscar otro insumo…</option>`;
+  const opt = f => `<option value="">No usar</option><option value="__nuevo" ${f.dest === '__nuevo' ? 'selected' : ''}>${L.tipo === 'tar' ? 'Crear tarea nueva' : 'Crear insumo nuevo'}</option>${f.sug.map(x => `<option value="${esc(x.cod)}" ${x.cod === f.dest ? 'selected' : ''}>${Math.round(Math.min(1, x.s) * 100)} % · ${esc(II[x.cod].desc.slice(0, 50))} (${esc(II[x.cod].u)})</option>`).join('')}${f.dest && f.dest !== '__nuevo' && !f.sug.some(x => x.cod === f.dest) ? `<option value="${esc(f.dest)}" selected>${esc(II[f.dest]?.desc || f.dest)}</option>` : ''}<option value="__buscar">🔍 Buscar otro${L.tipo === 'tar' ? 'a tarea' : ' insumo'}…</option>`;
   const m = $('#modal'); m.hidden = false;
-  m.innerHTML = `<div class="box wide" role="dialog" aria-modal="true" aria-label="Importar lista de precios"><h2 style="margin-top:0">Importar lista de precios</h2>
-    <p class="small">${esc(L.archivo)}: <b>${L.filas.length} productos</b> con precio. Reconocí <b>${rec}</b> como insumos que ya tenés (por código o por nombre). Revisá la columna Variación: una diferencia muy grande suele indicar que el precio es por envase y no por unidad, o al revés. Los que no reconocí quedan sin usar; podés asignarlos a un insumo o crearlos nuevos.</p>
+  m.innerHTML = `<div class="box wide" role="dialog" aria-modal="true" aria-label="Importar lista de precios"><h2 style="margin-top:0">${L.tipo === 'tar' ? 'Importar lista de mano de obra por tarea' : 'Importar lista de precios'}</h2>
+    <p class="small">${esc(L.archivo)}: <b>${L.filas.length} productos</b> con precio. Reconocí <b>${rec}</b> ${L.tipo === 'tar' ? 'como tareas que ya tenés' : 'como insumos que ya tenés'} (por código o por nombre). Revisá la columna Variación: una diferencia muy grande suele indicar ${L.tipo === 'tar' ? 'que la unidad de la tarea no es la misma (m2, ml, unidad)' : 'que el precio es por envase y no por unidad, o al revés'}. Los que no reconocí quedan sin usar; podés asignarlos o crearlos nuevos.</p>
     <div class="grid-f" style="grid-template-columns:2fr 1fr;margin:8px 0"><label class="f">Proveedor o fuente<input class="txt" data-l="fuente" value="${esc(L.fuente)}"></label>
       <label class="f" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" style="width:20px;height:20px;min-height:0;flex:none" data-l="iva" ${L.conIva ? 'checked' : ''}> Los precios de la lista incluyen IVA (se descuenta ${pct(S.params.iva, 0)})</label></div>
     <div class="tools" style="margin:6px 0">${btn('rec', `Reconocidos (${L.filas.filter(f => f.dest).length})`)}${btn('no', `No reconocidos (${L.filas.filter(f => !f.dest).length})`)}${btn('todos', `Todos (${L.filas.length})`)}
-      ${L.ver === 'no' ? '<button type="button" class="ghost" data-l="crearTodos">Crear todos como insumos nuevos</button>' : ''}</div>
-    <div class="scroll" style="max-height:48vh"><table><thead><tr><th>Producto de la lista</th><th>U.</th><th class="n">Precio lista</th><th>Insumo de la app</th><th>El precio es por</th><th class="n">Actual</th><th class="n">Nuevo (sin IVA)</th><th class="n">Variación</th></tr></thead><tbody>
+      ${L.ver === 'no' ? '<button type="button" class="ghost" data-l="crearTodos">Crear todos como nuevos</button>' : ''}</div>
+    <div class="scroll" style="max-height:48vh"><table><thead><tr><th>Producto de la lista</th><th>U.</th><th class="n">Precio lista</th><th>${L.tipo === 'tar' ? 'Tarea de la app' : 'Insumo de la app'}</th><th>El precio es por</th><th class="n">Actual</th><th class="n">Nuevo (sin IVA)</th><th class="n">Variación</th></tr></thead><tbody>
     ${ver.map(({f, k}) => { const i = II[f.dest], nu = puLista(L, f), v = i && i.pu ? nu / i.pu - 1 : null;
       return `<tr><td class="small">${f.cod ? `<span class="mute">${esc(f.cod)}</span> ` : ''}${esc(f.desc)}</td><td>${esc(f.u)}</td><td class="n">${money2(f.precio)}</td>
       <td><select data-l="dest" data-k="${k}" style="max-width:300px">${opt(f)}</select></td>
-      <td>${i ? `<select data-l="base" data-k="${k}"><option value="unidad">${esc(i.u)}</option><option value="envase" ${f.base === 'envase' ? 'selected' : ''} ${(i.pres || 1) === 1 ? 'disabled' : ''}>envase de ${qty(i.pres || 1)} ${esc(i.u)}</option><option value="contenido" ${f.base === 'contenido' ? 'selected' : ''}>${f.cont?.auto ? esc(f.cont.txt) : 'otra cantidad…'}</option></select>${f.base === 'contenido' ? ` <input class="num" style="width:6em" inputmode="decimal" data-l="contQ" data-k="${k}" value="${esc(inNum(f.cont?.q || 1))}" aria-label="Cantidad de ${esc(i.u)} que trae"> ${esc(i.u)}` : ''}` : '<span class="mute small">—</span>'}</td>
+      <td>${i ? `<select data-l="base" data-k="${k}"><option value="unidad">${esc(i.u)}</option><option value="envase" ${f.base === 'envase' ? 'selected' : ''} ${(i.pres || 1) === 1 ? 'disabled' : ''}>envase de ${qty(i.pres || 1)} ${esc(i.u)}</option>${L.tipo === 'tar' ? '' : `<option value="contenido" ${f.base === 'contenido' ? 'selected' : ''}>${f.cont?.auto ? esc(f.cont.txt) : 'otra cantidad…'}</option>`}</select>${f.base === 'contenido' ? ` <input class="num" style="width:6em" inputmode="decimal" data-l="contQ" data-k="${k}" value="${esc(inNum(f.cont?.q || 1))}" aria-label="Cantidad de ${esc(i.u)} que trae"> ${esc(i.u)}` : ''}` : '<span class="mute small">—</span>'}</td>
       <td class="n">${i ? money2(i.pu) : ''}</td><td class="n">${f.dest ? money2(nu) : ''}</td>
       <td class="n ${v != null && Math.abs(v) > 0.5 ? 'over' : ''}">${v == null ? '' : (v > 0 ? '+' : '') + pct(v, 0)}</td></tr>`; }).join('')}
     </tbody></table></div>${vis.length > ver.length ? `<p class="small mute">Se muestran ${ver.length} de ${vis.length}.</p>` : ''}
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="ghost" data-m="close" type="button">Cancelar</button><button data-l="ok" type="button">Aplicar ${rec + nue} precios</button></div></div>`;
 }
 function aplicarLista() {
-  const L = S.ui.lista, II = insIdx(), fe = today(); let act = 0, nue = 0; snapshot();
+  const L = S.ui.lista, II = idxLista(), fe = today(); let act = 0, nue = 0; snapshot();
   for (const f of L.filas) { if (!f.dest) continue; const pu = Math.round(puLista(L, f) * 100) / 100;
+    if (f.dest === '__nuevo' && L.tipo === 'tar') { S.jornales.push({cod:'T' + (Date.now() + nue).toString(36).toUpperCase(), desc:f.desc, u:normU(f.u) || 'u', basico:pu, cs:false, grupo:'Lista', rubro:L.fuente || 'Lista de mano de obra', aprob:{fecha:fe, fuente:L.fuente, como:'lista'}}); nue++; continue; }
     if (f.dest === '__nuevo') { S.insumos.push({cod:'L' + (Date.now() + nue).toString(36).toUpperCase(), tipo:L.fuente || 'Lista de precios', desc:f.desc, pres:1, u:normU(f.u) || 'u', pu, aprob:{fecha:fe, fuente:L.fuente, como:'lista'}}); nue++; continue; }
-    const i = II[f.dest]; if (!i) continue; (i.hist ||= []).push({fecha:fe, pu:i.pu}); i.pu = pu; delete i.prop; i.aprob = {fecha:fe, fuente:L.fuente, como:'lista'}; act++; }
+    const i = II[f.dest]; if (!i) continue; const t = i.ref || i; (t.hist ||= []).push({fecha:fe, pu:i.pu}); if (i.ref) t.basico = pu; else t.pu = pu; delete t.prop; t.aprob = {fecha:fe, fuente:L.fuente, como:'lista'}; act++; }
   delete S.ui.lista; $('#modal').hidden = true; commit();
-  toast(`Lista de precios "${L.fuente}": ${act} precios actualizados${nue ? ` y ${nue} insumos nuevos` : ''}. Los presupuestos bloqueados no cambian. Podés deshacer.`);
+  toast(`Lista "${L.fuente}": ${act} precios actualizados${nue ? ` y ${nue} ${L.tipo === 'tar' ? 'tareas nuevas' : 'insumos nuevos'}` : ''}. Los presupuestos bloqueados no cambian. Podés deshacer.`);
 }
 
 views.documento = () => {
@@ -1268,6 +1273,7 @@ main.addEventListener('change', e => {
     const it = o.items.find(i => i.cod === el.dataset.cod); if (it && v - it.q > 1e-6) toast(`Atención: el ítem ${it.cod} supera el 100 % de su cantidad.`);
     return commit();
   }
+  if (a === 'impListaMO') { const f = el.files[0]; el.value = ''; if (f) importarLista(f, 'tar').catch(err => toast('No se pudo leer el archivo: ' + err.message)); return; }
   if (a === 'impLista') { const f = el.files[0]; el.value = ''; if (f) importarLista(f).catch(err => toast('No se pudo leer el archivo: ' + err.message)); return; }
   if (a === 'impComputo') { const f = el.files[0]; el.value = ''; if (f) importarComputo(f).catch(err => toast('No se pudo leer el archivo: ' + err.message)); return; }
   if (a === 'pendPu') { snapshot(); const x = pendDe(el.dataset.t2, el.dataset.cod), v = parseNum(el.value); if (el.dataset.t2 === 'jor') x.basico = v; else x.pu = v; aprobarPrecio(x, 'corregido'); toast(`${x.desc}: aprobado con ${money2(v)}.`); return commit(); }
@@ -1402,8 +1408,8 @@ $('#modal').addEventListener('change', e => {
   if (dl === 'base') { const f = LL.filas[+e.target.dataset.k]; f.base = e.target.value; if (f.base === 'contenido' && !f.cont) f.cont = {q:1, txt:'otra cantidad'}; return modalLista(); }
   if (dl === 'contQ') { const f = LL.filas[+e.target.dataset.k]; f.cont = {...(f.cont || {}), q:parseNum(e.target.value) || 1}; return modalLista(); }
   if (dl === 'dest') { const f = LL.filas[+e.target.dataset.k];
-    if (e.target.value === '__buscar') return abrirBuscador({titulo:`Insumo para: ${f.desc}`, lista:S.insumos.map(i => ({id:i.cod, txt:i.desc, sub:`${i.cod} · ${i.tipo} · ${money2(i.pu)}/${i.u}`})), alElegir:id => { f.dest = id; f.base = baseDe(f, insIdx()[id]); modalLista(); }});
-    f.dest = e.target.value; const i = insIdx()[f.dest]; if (i) f.base = baseDe(f, i); return modalLista(); }
+    if (e.target.value === '__buscar') return abrirBuscador({titulo:`Insumo para: ${f.desc}`, lista:objsLista().map(i => ({id:i.cod, txt:i.desc, sub:`${i.cod} · ${i.tipo} · ${money2(i.pu)}/${i.u}`})), alElegir:id => { f.dest = id; f.base = baseDe(f, idxLista()[id]); modalLista(); }});
+    f.dest = e.target.value; const i = idxLista()[f.dest]; if (i) f.base = baseDe(f, i); return modalLista(); }
   const di = e.target.dataset.i;
   if (di === 'destino') { S.ui.imp.destino = e.target.value; return modalImport(); }
   if (di === 'nombre') { S.ui.imp.nombre = e.target.value; return; }
