@@ -242,11 +242,11 @@ function plan(o = O(), cli = false) {
   if (cli) puntos = (o.generales || []).slice().sort((a, b) => a.n - b.n).map(g => ({w:g.hasta < o.inicio ? 0 : pIdx(o, g.hasta), v:generalCalc(o, g).avAcum, gen:g}));
   return {P, sem, acum, total:cli ? sum(P.rows.map(pv)) : P.total, puntos, real, cli, pv};
 }
-// Al comitente con materiales: mano de obra según el plan (precio al comitente) + compras de materiales en la fecha en que hay que comprarlos
+// Al comitente con materiales: mano de obra según el plan (precio al comitente) + materiales en el período en que se usan (con su fecha límite de compra)
 function planMat(o = O()) {
   const P = presu(o), W = o.semanas, mo = Array(W).fill(0), mat = Array(W).fill(0), C = compras(o), porW = {};
   P.rows.forEach(r => (r.it.plan || []).forEach((p, w) => { if (w < W) mo[w] += r.pumo * (r.it.q || 0) * coefCliente(o, r.it) * (p || 0); }));
-  C.forEach(x => { const w = Math.min(W - 1, Math.floor(pIdx(o, x.comprarAntes))); mat[w] += x.costo; (porW[w] ||= []).push(x); });
+  C.forEach(x => { const w = Math.max(0, Math.min(W - 1, x.semana)); mat[w] += x.costo; (porW[w] ||= []).push(x); });
   const sem = mo.map((v, w) => v + mat[w]); let ac = 0; const acum = sem.map(v => ac += v);
   return {mo, mat, sem, acum, total:ac, totMo:sum(mo), totMat:sum(mat), porW, C, puntos:[], antes:C.filter(x => x.comprarAntes < o.inicio).length};
 }
@@ -255,14 +255,14 @@ function planMatHtml(o, doc) {
   return `<div class="chart" data-chart="curva" data-modo="mat"></div>
   <div class="legend"><span><i style="background:var(--plan)"></i>Mano de obra prevista</span><span><i style="background:var(--brick)"></i>Compras de materiales</span><span><i style="background:var(--plan);height:2px"></i>Acumulado total</span></div>
   ${doc ? '' : `<div class="figs"><div class="fig-n"><div class="l">Mano de obra</div><div class="v">${money(M.totMo)}</div><div class="d">según el plan, a precio al comitente</div></div><div class="fig-n"><div class="l">Materiales</div><div class="v">${money(M.totMat)}</div><div class="d">${M.C.length} materiales, precio estimado de compra</div></div><div class="fig-n"><div class="l">Total previsto</div><div class="v">${money(M.total)}</div><div class="d">sin IVA</div></div></div>`}
-  ${M.antes ? `<p class="small">${M.antes} materiales hay que comprarlos antes del inicio de obra (${S.params.anticipoCompraDias} días de anticipación): se muestran en ${pL(o).uno.toLowerCase()} 1.</p>` : ''}
+  ${M.antes ? `<p class="small">${M.antes} materiales hay que comprarlos antes del inicio de obra (${S.params.anticipoCompraDias} días de anticipación): figuran en ${pL(o).uno.toLowerCase()} 1, junto con su fecha de compra.</p>` : ''}
   <h2>Desembolsos ${pL(o).por}</h2><table><thead><tr><th>${pL(o).uno}</th><th>Desde</th><th class="n">Mano de obra</th><th class="n">Materiales</th><th class="n">Total</th><th class="n">Acumulado</th><th class="n">% acum.</th></tr></thead><tbody>
   ${M.sem.map((v, w) => `<tr><td>${w + 1}</td><td>${fDate(pIni(o, w))}</td><td class="n">${M.mo[w] ? money(M.mo[w]) : ''}</td><td class="n">${M.mat[w] ? money(M.mat[w]) : ''}</td><td class="n">${money(v)}</td><td class="n">${money(M.acum[w])}</td><td class="n">${pct(M.total ? M.acum[w] / M.total : 0)}</td></tr>`).join('')}
   <tr class="tot"><td colspan="2">Total sin IVA</td><td class="n">${money(M.totMo)}</td><td class="n">${money(M.totMat)}</td><td class="n">${money(M.total)}</td><td></td><td></td></tr></tbody></table>
   <h2>Plan de compras de materiales</h2>${M.C.length ? `<table><thead><tr><th>Comprar antes del</th><th>Material</th><th class="n">Cantidad</th><th>U.</th><th class="n">Envases</th><th class="n">Costo estimado</th></tr></thead><tbody>
-  ${Object.keys(M.porW).sort((a, b) => a - b).map(w => `<tr class="rub"><td colspan="5">${pL(o).uno} ${+w + 1} · desde ${fDate(pIni(o, +w))}</td><td class="n">${money(M.mat[w])}</td></tr>` + M.porW[w].sort((a, b) => a.comprarAntes < b.comprarAntes ? -1 : 1).map(x => `<tr><td>${fDate(x.comprarAntes)}</td><td>${esc(x.ins.desc)}</td><td class="n">${qty(x.q)}</td><td>${esc(x.ins.u)}</td><td class="n">${x.pres > 1 ? `${x.envases} × ${qty(x.pres)}` : ''}</td><td class="n">${money(x.costo)}</td></tr>`).join('')).join('')}
+  ${Object.keys(M.porW).sort((a, b) => a - b).map(w => `<tr class="rub"><td colspan="5">${pL(o).uno} ${+w + 1} · uso desde ${fDate(pIni(o, +w))}</td><td class="n">${money(M.mat[w])}</td></tr>` + M.porW[w].sort((a, b) => a.comprarAntes < b.comprarAntes ? -1 : 1).map(x => `<tr><td>${fDate(x.comprarAntes)}</td><td>${esc(x.ins.desc)}</td><td class="n">${qty(x.q)}</td><td>${esc(x.ins.u)}</td><td class="n">${x.pres > 1 ? `${x.envases} × ${qty(x.pres)}` : ''}</td><td class="n">${money(x.costo)}</td></tr>`).join('')).join('')}
   </tbody></table>` : '<p class="small">Esta obra no genera materiales: vinculá análisis de precios a los ítems o agregá materiales a mano en Compras anticipadas.</p>'}
-  <p class="small mute">La mano de obra sigue el plan de trabajo a precios al comitente. Los materiales salen de los análisis de precios y de los agregados a mano en Compras anticipadas, en la fecha en que hay que comprarlos (${S.params.anticipoCompraDias} días antes de su uso), a precio estimado sin IVA.</p>`;
+  <p class="small mute">La mano de obra sigue el plan de trabajo a precios al comitente. Los materiales salen de los análisis de precios y de los agregados a mano en Compras anticipadas. Se agrupan en el período en que se usan; la columna "Comprar antes del" indica la fecha límite (${S.params.anticipoCompraDias} días antes de su uso). Precio estimado sin IVA.</p>`;
 }
 function vistasPlan(o) { const v = S.ui.vistaPlan || 'obra', bt = (k, l) => `<button type="button" data-act="vistaPlan" data-v="${k}" class="${v === k ? '' : 'ghost'}" aria-pressed="${v === k}">${l}</button>`;
   return `<div class="tools" role="group" aria-label="Vista del plan" style="margin:4px 0 10px">${bt('obra', 'Obra (costo)')}${bt('cliente', 'Comitente (con índices)')}${bt('materiales', 'Comitente: mano de obra y materiales')}</div>`; }
@@ -572,7 +572,7 @@ views.plan = () => {
   const wk = Array.from({length:W}, (_, w) => w);
   const SUB = 'Avance previsto por ítem e inversión por período.';
   if (MT) return head('Plan de trabajo y curva de inversión', SUB,
-    `<button data-doc="plan" data-id="mat">Imprimir</button>`) + vistasPlan(o) + '<p class="small mute" style="margin-top:0">Vista para el comitente: mano de obra según el plan y compras de materiales en la fecha en que hay que hacerlas.</p>' + planMatHtml(o, false) + '<p class="small mute">El plan de cada ítem se edita en la vista Obra (costo).</p>';
+    `<button data-doc="plan" data-id="mat">Imprimir</button>`) + vistasPlan(o) + '<p class="small mute" style="margin-top:0">Vista para el comitente: mano de obra según el plan y materiales en el período en que se usan, igual que en el diagrama de barras y en Compras anticipadas. Cada material indica hasta qué fecha hay que comprarlo.</p>' + planMatHtml(o, false) + '<p class="small mute">El plan de cada ítem se edita en la vista Obra (costo).</p>';
   return head('Plan de trabajo y curva de inversión', SUB,
     `<button data-doc="plan" data-id="${CL ? 'cliente' : ''}">Imprimir</button>`) +
   vistasPlan(o) +
