@@ -171,11 +171,24 @@ def main():
         codigo[n] = cod
         insumos.append({'cod': cod, 'tipo': tipo(n), 'desc': cap(n), 'pres': 1, 'u': UN.get(units[n], units[n].lower()), 'pu': 0,
                         'prop': {'pu': round(pu / IVA, 2), 'fuente': f, 'nota': nota, 'fecha': FECHA}})
+    # hierro por diámetro en barras de 12 m (precio por ml); reparto típico del kg del cuadernillo por elemento
+    KGM = {6: 0.222, 8: 0.395, 10: 0.617, 12: 0.888, 16: 1.578, 20: 2.466}
+    BARRA = {6: (7220, 'S'), 8: (12224, 'S'), 10: (19190, 'S'), 12: (26470, 'S'), 16: (46167, 'S'), 20: (70928, 'P')}
+    for d, (pb, f) in BARRA.items():
+        cod = f'HB{d:02d}'; codigo[f'HIERRO Ø{d}'] = cod
+        insumos.append({'cod': cod, 'tipo': 'Hierros y metales', 'desc': f'Hierro aletado Ø{d} mm (barra de 12 m)', 'pres': 12, 'u': 'ml', 'pu': 0, 'kgm': KGM[d],
+                        'prop': {'pu': round(pb / 12 / IVA, 2), 'fuente': f, 'nota': f'barra de 12 m ${pb:,.0f} con IVA; {KGM[d]} kg/m'.replace(',', '.'), 'fecha': FECHA}})
+    REPARTO = {'4.a': {10: 1}, '4.b': {12: .75, 6: .25}, '4.c': {12: .75, 6: .25}, '4.d': {12: .55, 10: .2, 6: .25}, '4.e': {12: .55, 10: .2, 6: .25},
+               **{c: {8: .64, 6: .36} for c in ['4.f', '4.g', '4.h', '4.i', '4.j', '4.k']}, '4.l': {8: .8, 6: .2}, '4.m': {10: .7, 8: .3}, '4.n': {8: .85, 6: .15},
+               **{c: {10: .5, 8: .3, 6: .2} for c in ['4.ag', '4.ah', '4.ai', '4.aj']}, '4.ak': {10: .7, 8: .3}, '4.al': {8: .7, 6: .3}, '4.am': {10: .7, 6: .3}}
     apus = []
     for a in cuad:
         mat, mo = [], []
         for n, u, c in a['lines']:
             if n in MO: mo.append({'cod': MO[n], 'cc': c})
+            elif n == 'HIERRO TORSIONADO' and a['cod'] in REPARTO:
+                for d, sh in REPARTO[a['cod']].items():
+                    mat.append({'cod': f'HB{d:02d}', 'cc': round(c * sh / KGM[d], 2), 'kg': round(c * sh, 2)})
             else: mat.append({'cod': codigo[ALIAS.get(n, n)], 'cc': c})
         apus.append({'id': 'CI ' + a['cod'], 'desc': cap(a['desc']), 'u': a['u'].lower(), 'rubro': cap(a['rubro'][1]),
                      'mat': mat, 'mo': mo, 'eq': [], 'origen': 'Cuadernillo de incidencias 2010'})
@@ -211,7 +224,7 @@ def main():
         'PELECAÑO01': (18389 / 25, 'P', 'rollo 25 m'),
     }
     data = {
-        'version': 1, 'fecha': FECHA,
+        'version': 2, 'fecha': FECHA, 'hierroKg': codigo['HIERRO TORSIONADO'],
         'fuentes': {k: {'nombre': v[0], 'url': v[1]} for k, v in FUENTES.items()},
         'insumos': insumos, 'apus': apus, 'tareas': tareas, 'ref': ref,
         'jornales': {k: {'pu': v, 'fuente': 'U', 'nota': 'valor hora sin cargas', 'fecha': FECHA} for k, v in jornales.items()},

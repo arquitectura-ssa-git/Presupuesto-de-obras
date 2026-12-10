@@ -137,13 +137,17 @@ function aplicarCatalogo(s) {
   const C = window.CATALOGO; if (!C || (s.catalogo?.version || 0) >= C.version) return;
   const II = Object.fromEntries(s.insumos.map(i => [i.cod, i]));
   C.insumos.forEach(n => { if (!II[n.cod]) s.insumos.push({...n, pu:n.prop.pu, prop:{...n.prop, anterior:0}}); });
-  for (const [cod, p] of Object.entries(C.existentes)) { const i = II[cod]; if (i && !i.prop) { i.prop = {...p, anterior:i.pu}; i.pu = p.pu; } }
-  for (const [cod, p] of Object.entries(C.jornales)) { const j = s.jornales.find(x => x.cod === cod); if (j && !j.prop) { j.prop = {...p, anterior:j.basico}; j.basico = p.pu; } }
+  for (const [cod, p] of Object.entries(C.existentes)) { const i = II[cod]; if (i && !i.prop && !i.aprob && !s.catalogo) { i.prop = {...p, anterior:i.pu}; i.pu = p.pu; } }
+  for (const [cod, p] of Object.entries(C.jornales)) { const j = s.jornales.find(x => x.cod === cod); if (j && !j.prop && !j.aprob && !s.catalogo) { j.prop = {...p, anterior:j.basico}; j.basico = p.pu; } }
   const ids = new Set(s.apus.map(a => String(a.id)));
-  C.apus.forEach(a => { if (!ids.has(String(a.id))) s.apus.push(JSON.parse(JSON.stringify(a))); });
+  C.apus.forEach(a => { if (!ids.has(String(a.id))) return s.apus.push(JSON.parse(JSON.stringify(a)));
+    // versión 2: el hierro en kg pasa a barras por diámetro (ml) en los análisis del cuadernillo ya cargados
+    const x = s.apus.find(y => String(y.id) === String(a.id)), k = x.mat.findIndex(l => l.cod === C.hierroKg), nuevas = a.mat.filter(l => /^HB/.test(l.cod));
+    if (k >= 0 && nuevas.length) x.mat.splice(k, 1, ...nuevas.map(l => ({...l})));
+  });
   const js = new Set(s.jornales.map(j => j.cod));
   C.tareas.forEach(t => { if (!js.has(t.cod)) s.jornales.push({cod:t.cod, desc:t.desc, u:t.u, basico:t.pu, cs:false, grupo:'AyC', rubro:t.rubro}); });
-  s.refAyC = C.ref; s.fuentes = C.fuentes; s.catalogo = {version:C.version, fecha:C.fecha, nuevo:true};
+  s.refAyC = C.ref; s.fuentes = C.fuentes; s.catalogo = {version:C.version, fecha:C.fecha, nuevo:!s.catalogo};
 }
 const pendientes = () => [...S.insumos.filter(i => i.prop).map(x => ({x, t:'ins'})), ...S.jornales.filter(j => j.prop).map(x => ({x, t:'jor'}))];
 const pendDe = (t, cod) => (t === 'jor' ? S.jornales : S.insumos).find(x => x.cod === cod);
@@ -394,7 +398,7 @@ views.apu = () => {
       <div class="d">${dif == null ? '' : Math.abs(dif) < 0.001 ? '<span class="tag ok">igual a la planilla</span>' : `<span class="tag warn">planilla ${money2(sel.puHoja)}</span>`}</div></div></div></div>
       <div class="grid-f" style="grid-template-columns:2fr 1fr 1fr"><label class="f">Descripción<input class="txt" data-set="apus.${k}.desc" value="${esc(sel.desc)}"></label><label class="f">Unidad<input class="txt" data-set="apus.${k}.u" value="${esc(sel.u)}"></label><label class="f">Rubro<input class="txt" data-set="apus.${k}.rubro" value="${esc(sel.rubro)}"></label></div>
       <div class="scroll"><table><thead><tr><th>Sección</th><th>Código</th><th>Concepto</th><th>U.</th><th class="n">Coef. (C.C.)</th><th class="n">P.U.</th><th class="n">Parcial</th><th></th></tr></thead><tbody>
-      ${c.mat.map((l, j) => `<tr><td class="small mute">${j ? '' : 'Materiales'}</td><td>${esc(l.cod)}</td><td>${esc(l.desc)}${tagPend(II[l.cod] || {})}</td><td>${esc(l.u)}</td><td class="n">${numIn(`apus.${k}.mat.${j}.cc`, l.cc)}</td><td class="n">${money2(l.pu)}</td><td class="n">${money2(l.parc)}</td><td><button class="ghost" data-act="delLinea" data-k="${k}" data-s="mat" data-j="${j}" aria-label="Quitar">×</button></td></tr>`).join('')}
+      ${c.mat.map((l, j) => `<tr><td class="small mute">${j ? '' : 'Materiales'}</td><td>${esc(l.cod)}</td><td>${esc(l.desc)}${II[l.cod]?.kgm ? ` <span class="small mute">= ${qty(l.cc * II[l.cod].kgm)} kg · ${qty(l.cc / (II[l.cod].pres || 12))} barras</span>` : ''}${tagPend(II[l.cod] || {})}</td><td>${esc(l.u)}</td><td class="n">${numIn(`apus.${k}.mat.${j}.cc`, l.cc)}</td><td class="n">${money2(l.pu)}</td><td class="n">${money2(l.parc)}</td><td><button class="ghost" data-act="delLinea" data-k="${k}" data-s="mat" data-j="${j}" aria-label="Quitar">×</button></td></tr>`).join('')}
       <tr><td></td><td colspan="7"><button type="button" class="ghost" data-act="pickLinea" data-k="${k}" data-s="mat">+ Agregar material (buscar)</button></td></tr>
       ${c.mo.map((l, j) => `<tr><td class="small mute">${j ? '' : 'Mano de obra'}</td><td>${esc(l.cod)}</td><td>${esc(l.desc)}${l.sinCargas ? ' <span class="tag">sin cargas sociales</span>' : ''}</td><td>${esc(l.u)}</td><td class="n">${numIn(`apus.${k}.mo.${j}.cc`, l.cc)}</td><td class="n">${money2(l.pu)}</td><td class="n">${money2(l.parc)}</td><td><button class="ghost" data-act="delLinea" data-k="${k}" data-s="mo" data-j="${j}" aria-label="Quitar">×</button></td></tr>`).join('')}
       <tr><td></td><td colspan="7"><button type="button" class="ghost" data-act="pickLinea" data-k="${k}" data-s="mo">+ Agregar mano de obra (buscar)</button></td></tr>
