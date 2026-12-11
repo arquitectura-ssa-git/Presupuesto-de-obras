@@ -10,6 +10,36 @@ const fmM2 = new Intl.NumberFormat('es-AR', {style:'currency', currency:'ARS', m
 const fmQ = new Intl.NumberFormat('es-AR', {maximumFractionDigits:2});
 const money = n => fmM.format(Math.round(n || 0));
 const money2 = n => fmM2.format(n || 0);
+/* Descargas: en el visor de Claude se usa la capacidad "downloads"; abierta como archivo local, un enlace normal. */
+let DL = null, DLp = null;
+const usarDescargas = () => DLp ||= (async () => { try { if (window.claude?.use) DL = await Promise.race([window.claude.use('downloads'), new Promise(r => setTimeout(() => r(null), 5000))]); } catch (e) { DL = null; } return DL; })();
+try { usarDescargas(); } catch (e) {}
+const nombreArchivo = n => n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[–—]/g, '-').replace(/°/g, '').replace(/[^\w .,()-]/g, '').replace(/\s+/g, ' ').trim();
+async function guardarArchivo(nombre, data) {
+  nombre = nombreArchivo(nombre);
+  const D = DL || await usarDescargas();
+  if (D) { try { await D.save({filename:nombre, data}); toast(`Guardado: ${nombre}`); } catch (e) { toast(e?.code === 'declined' ? 'Descarga cancelada.' : e?.code === 'rate_limited' ? 'Esperá un momento y volvé a intentar.' : 'No se pudo descargar el archivo en esta vista.'); } return; }
+  try { const a = document.createElement('a'); a.href = URL.createObjectURL(data instanceof Blob ? data : new Blob([data])); a.download = nombre; document.body.appendChild(a); a.click(); a.remove(); toast(`Descargado: ${nombre}`); }
+  catch (err) { toast('La descarga no está disponible en esta vista.'); }
+}
+/* PDF del documento en pantalla, generado en el navegador (html2pdf, en vendor/) */
+let PDFlib = null;
+async function generarPdf(nombre) {
+  const el = document.querySelector('article.doc'); if (!el) return;
+  let caja = null; toast('Generando PDF…');
+  try {
+    PDFlib ||= new Promise((ok, ko) => { const sc = document.createElement('script'); sc.src = 'vendor/html2pdf.bundle.min.js'; sc.onload = ok; sc.onerror = () => { PDFlib = null; ko(new Error('lib')); }; document.head.appendChild(sc); });
+    await PDFlib;
+    // copia del documento arriba a la izquierda, fuera de la vista, para que no la corte la barra lateral ni el desplazamiento
+    caja = document.createElement('div'); caja.style.cssText = 'position:absolute;left:0;top:0;width:718px;background:#fff;z-index:-1';
+    const cl = el.cloneNode(true); cl.classList.add('pdf'); caja.appendChild(cl); document.body.appendChild(caja);
+    const y0 = window.scrollY; window.scrollTo(0, 0);
+    const blob = await window.html2pdf().set({margin:[10, 10, 12, 10], image:{type:'jpeg', quality:0.95}, html2canvas:{scale:2, backgroundColor:'#ffffff', scrollX:0, scrollY:0},
+      jsPDF:{unit:'mm', format:'a4', orientation:'portrait'}, pagebreak:{mode:['css', 'legacy'], avoid:['tr', 'h2', 'h3', '.fig-n', '.chart', '.firmas', 'li']}}).from(cl).outputPdf('blob');
+    caja.remove(); window.scrollTo(0, y0);
+    await guardarArchivo(nombre, blob);
+  } catch (e) { caja?.remove(); toast('No se pudo generar el PDF. Probá con Descargar Excel o abrí la app desde el archivo.'); }
+}
 const qty = n => fmQ.format(n || 0);
 const pct = (n, d = 1) => ((n || 0) * 100).toLocaleString('es-AR', {maximumFractionDigits:d, minimumFractionDigits:d}) + ' %';
 const inNum = n => (n === '' || n == null) ? '' : Number(n).toLocaleString('es-AR', {maximumFractionDigits:4, useGrouping:false});
@@ -940,8 +970,7 @@ function descargarXlsx(nombre, hoja, rows, widths, merges) {
     ['xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
     ['xl/styles.xml', xlsxStyles],
     ['xl/worksheets/sheet1.xml', xlsxSheet(rows, widths, merges)]]);
-  try { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nombre.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[–—]/g, '-').replace(/°/g, '').replace(/[^\w .,()-]/g, '').replace(/\s+/g, ' '); document.body.appendChild(a); a.click(); a.remove(); toast(`Descargado ${nombre}`); }
-  catch (err) { toast('La descarga no está disponible en esta vista previa.'); }
+  guardarArchivo(nombre, blob);
   return blob;
 }
 const fx = s => ({v:s});
@@ -1264,7 +1293,7 @@ views.documento = () => {
     <div class="grid-f"><label class="f" style="display:flex;gap:8px;align-items:center;flex-direction:row"><input type="checkbox" data-act="togAnticipo" data-ci="${ci}" ${c.anticipo > 0 ? 'checked' : ''} style="width:20px;height:20px;min-height:0"> Anticipo financiero</label>
     ${c.anticipo > 0 ? `<label class="f">Anticipo (%)${numIn(C('anticipo'), c.anticipo, 'pct')}</label>` : ''}
     <label class="f">Fondo de reparo (%)${numIn(C('fondoReparo'), c.fondoReparo, 'pct')}</label>${plazoIn(C(), c)}</div></div>`; }
-  return `${pre}<div class="docbar no-print"><button class="ghost" data-act="back" type="button">← Volver</button><span class="small mute">Vista de impresión en A4. Si el botón no abre el diálogo, abrí la app desde el repositorio (app/index.html) y usá Ctrl+P.</span><button class="ghost" data-act="xlsx" type="button">Descargar Excel</button><button data-act="print" type="button">Imprimir o guardar PDF</button></div><article class="doc">${html}</article>`;
+  return `${pre}<div class="docbar no-print"><button class="ghost" data-act="back" type="button">← Volver</button><span class="small mute">Vista en A4. "Descargar PDF" genera el archivo para imprimir o enviar.</span><button class="ghost" data-act="xlsx" type="button">Descargar Excel</button>${window.self === window.top ? '<button class="ghost" data-act="print" type="button">Imprimir</button>' : ''}<button data-act="pdf" type="button">Descargar PDF</button></div><article class="doc">${html}</article>`;
 };
 
 /* ---------- Gráfico de curva de inversión ---------- */
@@ -1410,6 +1439,7 @@ main.addEventListener('click', e => {
   if (b.dataset.cert != null && b.tagName === 'TR') { S.ui.cert = +b.dataset.cert; return queueRender(); }
   const a = b.dataset.act;
   if (a === 'back') { location.hash = S.ui.doc?.from || 'inicio'; }
+  else if (a === 'pdf') { const d = S.ui.doc, t = ($('.doc h1')?.innerText || d.type).replace(/[\\/:*?"<>|]/g, '').trim(); generarPdf(`${t} - ${o.nombre.replace(/[\\/:*?"<>|]/g, '')}`.slice(0, 116) + '.pdf'); }
   else if (a === 'print') { try { window.print(); } catch (err) { toast('La impresión no está disponible en esta vista previa.'); } }
   else if (a === 'delLinea') { snapshot(); S.apus[+b.dataset.k][b.dataset.s].splice(+b.dataset.j, 1); commit(); }
   else if (a === 'dupApu') { const src = S.apus.find(x => String(x.id) === String(S.ui.apu)) || S.apus[0]; if (!src) return; snapshot();
@@ -1543,7 +1573,7 @@ $('#modal').addEventListener('click', e => {
   const o = O();
   if (k === 'new') { snapshot(); const id = 'o' + Date.now().toString(36); S.obras.push({id, nombre:'Obra nueva', etapa:'', comitente:'', ubicacion:'San Miguel de Tucumán', sup:0, fechaPresu:today(), inicio:today(), semanas:12, rubros:[{cod:'1', nombre:'Trabajos preliminares'}], items:[], contratos:[], certificados:[], ordenes:[], generales:[], indCliente:{general:1, rubros:{}, items:{}}, compras:{}, gastos:{}, specs:{}, obs:['Los precios no incluyen IVA.']}); S.obraId = id; location.hash = 'presupuesto'; }
   if (k === 'dup') { snapshot(); const c = JSON.parse(JSON.stringify(o)); c.id = 'o' + Date.now().toString(36); c.nombre += ' (copia)'; c.bloqueo = null; c.certificados = []; c.generales = []; S.obras.push(c); S.obraId = c.id; }
-  if (k === 'exp') { try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(S, null, 1)], {type:'application/json'})); a.download = `presupuesto-obra-${today()}.json`; a.click(); } catch (err) { toast('La descarga no está disponible en esta vista previa.'); } }
+  if (k === 'exp') guardarArchivo(`presupuesto-obra-${today()}.json`, new Blob([JSON.stringify(S, null, 1)], {type:'application/json'}));
   if (k === 'reset') { snapshot(); S = migrar(fromSeed()); toast('Datos restablecidos desde las planillas. Podés deshacer.'); }
   $('#modal').hidden = true; commit();
 });
