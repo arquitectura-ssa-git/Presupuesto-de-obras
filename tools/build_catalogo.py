@@ -272,8 +272,29 @@ def main():
         apus.append({'id': f'BRX {e}', 'desc': f'Mampostería de ladrillo Brimax 60x20x{e} con adhesivo Porocol y hierro Ø6 (1,5 m/m²)', 'u': 'm2', 'rubro': 'Mamposterias',
                      'mat': [{'cod': f'BRIMAX{e}', 'cc': 8.58}, {'cod': 'POROCOL25', 'cc': cons}, {'cod': 'HB06', 'cc': round(1.5 * 1.05 / 12 * 1.03, 3)}],
                      'mo': [{'cod': 'XO', 'cc': xo}, {'cod': 'XA', 'cc': xa}], 'eq': [], 'origen': 'Análisis del estudio (14/12/2026)'})
+    # comparativa de proveedores "MODELO COMPARATIVA" (Poviña, req. .001 del 28/08/2026), en USD sin IVA:
+    # se toma el precio más bajo de cada ítem y se pasa a pesos con el dólar BNA venta del 14/12/2026
+    TC = 1655
+    COT = 'Comparativa de proveedores req. .001 (28/08/2026), USD a TC BNA $1.655 (14/12/2026)'
+    for cod, tip, desc, u, usd, marca, obs in [
+        ('FOILROOF50', 'Cubiertas', 'Panel Foilroof techo trapezoidal negro con 50 mm de aislación', 'm2', round(5058 / 150, 4), 'Foilroof',
+         'Proveedor 2: USD 101 el panel de 3 m y USD 152 el de 4,50 m (1 m útil) = USD 33,72/m² sin IVA. Flete aparte ($450.000 el pedido). Proveedor 1: USD 34,10/m² con flete incluido'),
+        ('KITFIJPANEL', 'Cubiertas', 'Kit de fijación para panel: capuchón negro + autoperforante 14x5" + arandela de goma', 'u', 0.539, '',
+         'Proveedor 1: USD 0,539 sin IVA. 4 u por m². Proveedor 2: USD 0,60'),
+    ]:
+        insumos.append({'cod': cod, 'tipo': tip, 'desc': desc, 'pres': 1, 'u': u, 'pu': round(usd * TC, 2),
+                        'fuente': COT, 'marca': marca, 'obs': obs, 'usd': usd,
+                        'aprob': {'fecha': '2026-12-14', 'fuente': COT, 'como': 'cotización'}})
+    insumos.append({'cod': 'FLETEPANEL', 'tipo': 'Fletes', 'desc': 'Flete panel Foilroof Proveedor 2 – GLOBAL por pedido: agregar al ítem',
+                    'pres': 1, 'u': 'gl', 'pu': 450000, 'fuente': COT, 'marca': '',
+                    'obs': 'El precio del panel del Proveedor 2 NO incluye flete: $450.000 por pedido, sin IVA. En el APU de cubierta de panel '
+                           'entra como global prorrateado: coeficiente = 1 / m² del pedido (150 m² en la comparativa)',
+                    'aprob': {'fecha': '2026-12-14', 'fuente': COT, 'como': 'cotización'}})
+    apus.append({'id': 'SSA CUB-PANEL', 'desc': 'Cubierta de panel sándwich Foilroof 50 mm s/ estructura metálica existente (+ flete global)', 'u': 'm2',
+                 'rubro': 'Cubiertas', 'mat': [{'cod': 'FOILROOF50', 'cc': 1.05}, {'cod': 'KITFIJPANEL', 'cc': 4}, {'cod': 'FLETEPANEL', 'cc': round(1 / 150, 6)}],
+                 'mo': [{'cod': 'AYC160', 'cc': 1}], 'eq': [], 'origen': 'Estudio SSA: comparativa de proveedores (14/12/2026)'})
     data = {
-        'version': 5, 'fecha': FECHA, 'hierroKg': codigo['HIERRO TORSIONADO'],
+        'version': 7, 'fecha': FECHA, 'hierroKg': codigo['HIERRO TORSIONADO'],
         'fuentes': {k: {'nombre': v[0], 'url': v[1]} for k, v in FUENTES.items()},
         'insumos': insumos, 'apus': apus, 'tareas': tareas, 'ref': ref,
         'jornales': {k: {'pu': v, 'fuente': 'U', 'nota': 'valor hora sin cargas', 'fecha': FECHA} for k, v in jornales.items()},
