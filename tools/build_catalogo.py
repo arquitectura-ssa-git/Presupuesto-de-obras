@@ -266,8 +266,14 @@ def main():
     ]:
         insumos.append({'cod': cod, 'tipo': tip, 'desc': desc, 'pres': pres, 'u': u, 'pu': round(neto / pres, 2),
                         'fuente': COT, 'marca': marca, 'obs': obs, 'aprob': {'fecha': '2026-12-14', 'fuente': COT, 'como': 'cotización'}})
+    # análisis del estudio aprobados por el usuario (14/12/2026): mampostería Brimax 60x20 con Porocol, por m²
+    # oficial = base × 1,05 + 5 min; ayudante = 45 % de las horas base; hierro Ø6 1,5 m/m² en barras de 12 m
+    for e, cons, xo, xa in [(10, 3.6, .71, .225), (15, 5.2, .77, .248), (20, 6.9, .87, .293)]:
+        apus.append({'id': f'BRX {e}', 'desc': f'Mampostería de ladrillo Brimax 60x20x{e} con adhesivo Porocol y hierro Ø6 (1,5 m/m²)', 'u': 'm2', 'rubro': 'Mamposterias',
+                     'mat': [{'cod': f'BRIMAX{e}', 'cc': 8.58}, {'cod': 'POROCOL25', 'cc': cons}, {'cod': 'HB06', 'cc': round(1.5 * 1.05 / 12 * 1.03, 3)}],
+                     'mo': [{'cod': 'XO', 'cc': xo}, {'cod': 'XA', 'cc': xa}], 'eq': [], 'origen': 'Análisis del estudio (14/12/2026)'})
     data = {
-        'version': 4, 'fecha': FECHA, 'hierroKg': codigo['HIERRO TORSIONADO'],
+        'version': 5, 'fecha': FECHA, 'hierroKg': codigo['HIERRO TORSIONADO'],
         'fuentes': {k: {'nombre': v[0], 'url': v[1]} for k, v in FUENTES.items()},
         'insumos': insumos, 'apus': apus, 'tareas': tareas, 'ref': ref,
         'jornales': {k: {'pu': v, 'fuente': 'U', 'nota': 'valor hora sin cargas', 'fecha': FECHA} for k, v in jornales.items()},
