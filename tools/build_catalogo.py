@@ -279,11 +279,16 @@ def main():
         insumos.append({'cod': cod, 'tipo': tip, 'desc': desc, 'pres': 1, 'u': u, 'pu': round(usd * TC, 2),
                         'fuente': COT, 'marca': marca, 'obs': obs, 'usd': usd,
                         'aprob': {'fecha': '2026-12-14', 'fuente': COT, 'como': 'cotización'}})
-    apus.append({'id': 'SSA CUB-PANEL', 'desc': 'Cubierta de panel sándwich Foilroof 50 mm s/ estructura metálica existente', 'u': 'm2',
-                 'rubro': 'Cubiertas', 'mat': [{'cod': 'FOILROOF50', 'cc': 1.05}, {'cod': 'KITFIJPANEL', 'cc': 4}],
+    insumos.append({'cod': 'FLETEPANEL', 'tipo': 'Fletes', 'desc': 'Flete panel Foilroof Proveedor 2 – GLOBAL por pedido: agregar al ítem',
+                    'pres': 1, 'u': 'gl', 'pu': 450000, 'fuente': COT, 'marca': '',
+                    'obs': 'El precio del panel del Proveedor 2 NO incluye flete: $450.000 por pedido, sin IVA. En el APU de cubierta de panel '
+                           'entra como global prorrateado: coeficiente = 1 / m² del pedido (150 m² en la comparativa)',
+                    'aprob': {'fecha': '2026-12-14', 'fuente': COT, 'como': 'cotización'}})
+    apus.append({'id': 'SSA CUB-PANEL', 'desc': 'Cubierta de panel sándwich Foilroof 50 mm s/ estructura metálica existente (+ flete global)', 'u': 'm2',
+                 'rubro': 'Cubiertas', 'mat': [{'cod': 'FOILROOF50', 'cc': 1.05}, {'cod': 'KITFIJPANEL', 'cc': 4}, {'cod': 'FLETEPANEL', 'cc': round(1 / 150, 6)}],
                  'mo': [{'cod': 'AYC160', 'cc': 1}], 'eq': [], 'origen': 'Estudio SSA: comparativa de proveedores (14/12/2026)'})
     data = {
-        'version': 5, 'fecha': FECHA, 'hierroKg': codigo['HIERRO TORSIONADO'],
+        'version': 6, 'fecha': FECHA, 'hierroKg': codigo['HIERRO TORSIONADO'],
         'fuentes': {k: {'nombre': v[0], 'url': v[1]} for k, v in FUENTES.items()},
         'insumos': insumos, 'apus': apus, 'tareas': tareas, 'ref': ref,
         'jornales': {k: {'pu': v, 'fuente': 'U', 'nota': 'valor hora sin cargas', 'fecha': FECHA} for k, v in jornales.items()},

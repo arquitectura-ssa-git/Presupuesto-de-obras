@@ -177,6 +177,8 @@ function aplicarCatalogo(s) {
     const x = s.apus.find(y => String(y.id) === String(a.id)), nuevas = a.mat.filter(l => /^HB/.test(l.cod));
     if (a.arm && !x.arm) { const k = x.mat.findIndex(l => l.cod === C.hierroKg || /^HB/.test(l.cod)); x.mat = x.mat.filter(l => l.cod !== C.hierroKg && !/^HB/.test(l.cod)); x.mat.splice(k < 0 ? x.mat.length : k, 0, ...nuevas.map(l => ({...l}))); x.arm = JSON.parse(JSON.stringify(a.arm)); x.kgCuad = a.kgCuad; }
   });
+  // versión 6: el APU de cubierta de panel suma el flete global del proveedor
+  { const x = s.apus.find(y => y.id === 'SSA CUB-PANEL'), a = C.apus.find(y => y.id === 'SSA CUB-PANEL'); if (x && a && !x.mat.some(l => l.cod === 'FLETEPANEL')) { x.mat.push({cod:'FLETEPANEL', cc:a.mat.find(l => l.cod === 'FLETEPANEL').cc}); x.desc = a.desc; } }
   const js = new Set(s.jornales.map(j => j.cod));
   C.tareas.forEach(t => { if (!js.has(t.cod)) s.jornales.push({cod:t.cod, desc:t.desc, u:t.u, basico:t.pu, cs:false, grupo:'AyC', rubro:t.rubro}); });
   s.refAyC = C.ref; s.fuentes = C.fuentes; s.catalogo = {version:C.version, fecha:C.fecha, nuevo:!s.catalogo};
