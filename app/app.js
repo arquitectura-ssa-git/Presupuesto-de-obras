@@ -168,7 +168,7 @@ function aplicarCatalogo(s) {
   const II = Object.fromEntries(s.insumos.map(i => [i.cod, i]));
   // versión 3: el hierro va en barras de 12 m (antes ml)
   s.insumos.filter(i => /^HB\d/.test(i.cod) && i.u === 'ml').forEach(i => { i.u = 'barra'; i.pres = 1; i.pu *= 12; if (i.prop) { i.prop.pu *= 12; i.prop.anterior = (i.prop.anterior || 0) * 12; } const n = C.insumos.find(x => x.cod === i.cod); if (n) i.desc = n.desc; });
-  C.insumos.forEach(n => { if (!II[n.cod]) s.insumos.push({...n, pu:n.prop.pu, prop:{...n.prop, anterior:0}}); });
+  C.insumos.forEach(n => { if (!II[n.cod]) s.insumos.push(n.prop ? {...n, pu:n.prop.pu, prop:{...n.prop, anterior:0}} : JSON.parse(JSON.stringify(n))); });
   for (const [cod, p] of Object.entries(C.existentes)) { const i = II[cod]; if (i && !i.prop && !i.aprob && !s.catalogo) { i.prop = {...p, anterior:i.pu}; i.pu = p.pu; } }
   for (const [cod, p] of Object.entries(C.jornales)) { const j = s.jornales.find(x => x.cod === cod); if (j && !j.prop && !j.aprob && !s.catalogo) { j.prop = {...p, anterior:j.basico}; j.basico = p.pu; } }
   const ids = new Set(s.apus.map(a => String(a.id)));

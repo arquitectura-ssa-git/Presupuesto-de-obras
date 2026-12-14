@@ -255,8 +255,19 @@ def main():
         'P070118037': (6000, 'E', ''), 'P1CAÑO110': (8099 / 4, 'P', 'caño PVC 110 x 4 m'),
         'PELECAÑO01': (18389 / 25, 'P', 'rollo 25 m'),
     }
+    # cotizaciones de proveedores cargadas por el estudio: precio unitario SIN IVA, ya aprobado
+    # (u. neto del envase / contenido). Scopel Sergio, cotización 0001-00024751 del 14/12/2026
+    COT = 'Scopel Sergio, cotización 0001-00024751 (14/12/2026)'
+    for cod, tip, desc, u, pres, neto, marca, obs in [
+        ('BRIMAX10', 'Ladrillos, bloques y viguetas', 'Ladrillo Brimax 60x20x10', 'u', 150, 553154.81, 'Brimax', 'Cód. proveedor BR2. Pallet de 150 u (18 m²). 8,33 u por m² de muro'),
+        ('BRIMAX15', 'Ladrillos, bloques y viguetas', 'Ladrillo Brimax 60x20x15', 'u', 100, 567772.41, 'Brimax', 'Cód. proveedor BR3. Pallet de 100 u (12 m²). 8,33 u por m² de muro'),
+        ('BRIMAX20', 'Ladrillos, bloques y viguetas', 'Ladrillo Brimax 60x20x20', 'u', 70, 532234.92, 'Brimax', 'Cód. proveedor BR4. Pallet de 70 u (8,4 m²). 8,33 u por m² de muro'),
+        ('POROCOL25', 'Cementos, cales y yesos', 'Adhesivo Porocol gris para bloques, bolsa 25 kg', 'kg', 25, 12132.57, 'Mapei Porocol', 'Cód. proveedor MP38'),
+    ]:
+        insumos.append({'cod': cod, 'tipo': tip, 'desc': desc, 'pres': pres, 'u': u, 'pu': round(neto / pres, 2),
+                        'fuente': COT, 'marca': marca, 'obs': obs, 'aprob': {'fecha': '2026-12-14', 'fuente': COT, 'como': 'cotización'}})
     data = {
-        'version': 3, 'fecha': FECHA, 'hierroKg': codigo['HIERRO TORSIONADO'],
+        'version': 4, 'fecha': FECHA, 'hierroKg': codigo['HIERRO TORSIONADO'],
         'fuentes': {k: {'nombre': v[0], 'url': v[1]} for k, v in FUENTES.items()},
         'insumos': insumos, 'apus': apus, 'tareas': tareas, 'ref': ref,
         'jornales': {k: {'pu': v, 'fuente': 'U', 'nota': 'valor hora sin cargas', 'fecha': FECHA} for k, v in jornales.items()},
@@ -265,7 +276,9 @@ def main():
     js = '// Generado por tools/build_catalogo.py. No editar a mano.\nwindow.CATALOGO = ' + json.dumps(data, ensure_ascii=False) + ';\n'
     (ROOT / 'app' / 'catalogo.js').write_text(js)
     cnt = {}
-    for i in insumos: cnt[i['prop']['fuente']] = cnt.get(i['prop']['fuente'], 0) + 1
+    for i in insumos:
+        if 'prop' not in i: cnt['cotización'] = cnt.get('cotización', 0) + 1; continue
+        cnt[i['prop']['fuente']] = cnt.get(i['prop']['fuente'], 0) + 1
     print(len(insumos), 'insumos', cnt, len(apus), 'APU', len(tareas), 'tareas', len(ref), 'ref')
 
 
