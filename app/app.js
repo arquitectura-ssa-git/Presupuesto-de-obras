@@ -459,13 +459,13 @@ views.insumos = () => {
     ${S.indices.map((x, k) => `<tr><td>${esc(x.mes)}</td><td class="n">${numIn(`indices.${k}.valor`, x.valor)}</td></tr>`).join('')}</tbody></table></div>
     <p class="small mute">Fuente: revista AyC nov-2026, valor del m² de construcción en Tucumán. <button class="ghost" data-act="addIndice" type="button">Agregar mes</button></p></section></div>
   <h2>Materiales <span class="mute small">${S.insumos.length} insumos</span></h2>
-  <div class="tools" style="margin:8px 0"><input id="qIns" type="search" placeholder="Buscar insumo, código o tipo" value="${esc(S.ui.qIns || '')}" style="min-width:260px"><button class="ghost" data-act="addInsumo" type="button">Agregar insumo</button><label class="btn" title="Excel (.xlsx) o CSV con descripción y precio">Importar lista de precios (Excel)<input type="file" accept=".xlsx,.csv,.txt,.xls,.pdf" data-act="impLista" hidden></label></div>
+  <div class="tools" style="margin:8px 0"><input id="qIns" type="search" placeholder="Buscar insumo, código o tipo" value="${esc(S.ui.qIns || '')}" style="min-width:260px"><button class="ghost" data-act="addInsumo" type="button">Agregar insumo</button><label class="btn" title="Excel, CSV, PDF o captura de pantalla con descripción y precio">Importar lista de precios (Excel, PDF o captura)<input type="file" accept=".xlsx,.csv,.txt,.xls,.pdf,image/*" data-act="impLista" hidden></label></div>
   <div class="scroll" style="max-height:65vh"><table><thead><tr><th>Código</th><th>Tipo</th><th>Insumo</th><th>U.</th><th class="n">Presentación</th><th class="n">P.U. sin IVA</th><th class="n">Precio envase</th><th class="n">En APU</th></tr></thead><tbody>
   ${lista.map(({i, k}) => `<tr class="${i.borrador ? 'mute' : ''}"><td style="white-space:nowrap"><button type="button" class="ghost xs edit" data-act="fichaIns" data-cod="${esc(i.cod)}" title="Editar ficha de ${esc(i.desc)}" aria-label="Editar ficha">✎</button> ${esc(i.cod)}</td><td class="small">${esc(i.tipo)}${i.borrador ? ' <span class="tag warn">borrador</span>' : ''}</td><td><input class="txt" data-set="insumos.${k}.desc" value="${esc(i.desc)}"></td><td>${esc(i.u)}</td><td class="n">${numIn(`insumos.${k}.pres`, i.pres)}</td><td class="n">${numIn(`insumos.${k}.pu`, i.pu)}${tagPend(i)}</td><td class="n">${money(i.pu * (i.pres || 1))}</td><td class="n">${usos[i.cod] || ''}</td></tr>`).join('')}
   </tbody></table></div>
   <h2>Mano de obra por tarea <span class="mute small">${tareas.length} tareas · revista AyC nov-2026, lista N° 102</span></h2>
   <p class="small mute">Precios de mano de obra por unidad de tarea (sin materiales), para comparar cotizaciones de contratistas o usarlos en un análisis como mano de obra sin cargas sociales.</p>
-  <div class="tools" style="margin:8px 0"><input id="qTar" type="search" placeholder="Buscar tarea o rubro" value="${esc(S.ui.qTar || '')}" style="min-width:260px"><label class="btn" title="Excel (.xlsx) o CSV con descripción y precio">Importar lista de mano de obra (Excel)<input type="file" accept=".xlsx,.csv,.txt,.xls,.pdf" data-act="impListaMO" hidden></label></div>
+  <div class="tools" style="margin:8px 0"><input id="qTar" type="search" placeholder="Buscar tarea o rubro" value="${esc(S.ui.qTar || '')}" style="min-width:260px"><label class="btn" title="Excel, CSV, PDF o captura de pantalla con descripción y precio">Importar lista de mano de obra (Excel, PDF o captura)<input type="file" accept=".xlsx,.csv,.txt,.xls,.pdf,image/*" data-act="impListaMO" hidden></label></div>
   <div class="scroll" style="max-height:55vh"><table><thead><tr><th>Código</th><th>Rubro</th><th>Tarea</th><th>U.</th><th class="n">Precio</th></tr></thead><tbody>
   ${tarVis.map(({j, k}) => `<tr><td>${esc(j.cod)}</td><td class="small">${esc(j.rubro)}</td><td class="small">${esc(j.desc)}</td><td>${esc(j.u)}</td><td class="n">${numIn(`jornales.${k}.basico`, j.basico)}${j.aprob?.como === 'lista' ? ` <span class="tag ok" title="Actualizado el ${fDate(j.aprob.fecha)}">${esc(j.aprob.fuente)}</span>` : ''}</td></tr>`).join('')}
   </tbody></table></div>`;
@@ -1113,9 +1113,10 @@ function sugerirApus(it, IX, n = 5) {
     return {id:String(d.a.id), s}; }).filter(x => x.s > 0.15).sort((a, b) => b.s - a.s).slice(0, n);
 }
 async function importarComputo(file) {
-  if (/\.pdf$/i.test(file.name)) return toast('Los PDF no se pueden leer acá: exportalo a Excel o pasámelo por el chat.');
   if (/\.xls$/i.test(file.name)) return toast('Es un Excel antiguo (.xls): abrilo y guardalo como .xlsx.');
-  const buf = await file.arrayBuffer(), rows = /\.(csv|txt)$/i.test(file.name) ? leerCsv(new TextDecoder().decode(buf)) : await leerXlsx(buf);
+  const esImg = /^image\//.test(file.type) || /\.(png|jpe?g|webp|gif|bmp)$/i.test(file.name), esPdf = /\.pdf$/i.test(file.name);
+  const rows = esImg || esPdf ? await leerListaConClaude(file, esPdf, tipo) : await (async () => { const buf = await file.arrayBuffer(); return /\.(csv|txt)$/i.test(file.name) ? leerCsv(new TextDecoder().decode(buf)) : leerXlsx(buf); })();
+  if (!rows) return;
   const C = interpretarComputo(rows);
   if (!C.items.length) return toast('No encontré ítems con descripción y cantidad en la primera hoja. Probá con la plantilla.');
   const IX = indiceApus();
@@ -1208,7 +1209,7 @@ function interpretarLista(rows) {
   const pat = {desc:/desc|producto|material|art[ií]culo|detalle|concepto|nombre|tarea|trabajo|[ií]tem/i, cod:/^(c[oó]d(igo)?\.?|art\.?|sku|ref\.?)$/i, u:/^(u|un|und|unid|unidad|u\.?\s*m\.?|medida|presentaci[oó]n)\.?$/i, pu:/precio|importe|valor|\$|^p\.?\s*u|lista|costo/i};
   let H = -1, col = {}, conIva = null;
   for (let i = 0; i < Math.min(rows.length, 20) && H < 0; i++) { const c = {}, precios = [];
-    rows[i].forEach((v, j) => { if (typeof v !== 'string') return; if (pat.pu.test(v) && !pat.desc.test(v)) precios.push([j, v]); else for (const k of ['cod', 'u', 'desc']) if (c[k] == null && pat[k].test(v)) { c[k] = j; break; } });
+    rows[i].forEach((v, j) => { if (typeof v !== 'string') return; if (/^rubro/i.test(v)) { c.rubro ??= j; return; } if (pat.pu.test(v) && !pat.desc.test(v)) precios.push([j, v]); else for (const k of ['cod', 'u', 'desc']) if (c[k] == null && pat[k].test(v)) { c[k] = j; break; } });
     if (c.desc != null && precios.length) { H = i; col = c;
       const sin = precios.find(([, v]) => /s\/\s*iva|sin\s*iva|neto/i.test(v)), con = precios.find(([, v]) => /c\/\s*iva|con\s*iva|final/i.test(v));
       const el = sin || precios[0]; col.pu = el[0]; conIva = sin ? false : con && el === con ? true : null; } }
@@ -1218,7 +1219,7 @@ function interpretarLista(rows) {
   const L = [];
   for (const r of rows.slice(H + 1)) { const desc = String(r[col.desc] ?? '').trim(), pu = numCel(r[col.pu]);
     if (!desc || !(pu > 0)) continue;
-    L.push({cod:col.cod != null ? String(r[col.cod] ?? '').trim() : '', desc, u:col.u != null ? String(r[col.u] ?? '').trim() : '', precio:pu}); }
+    L.push({cod:col.cod != null ? String(r[col.cod] ?? '').trim() : '', desc, u:col.u != null ? String(r[col.u] ?? '').trim() : '', precio:pu, rubro:col.rubro != null ? String(r[col.rubro] ?? '').trim() : ''}); }
   return {filas:L, conIva};
 }
 function indiceInsumos() {
@@ -1241,11 +1242,63 @@ function contenido(desc) {
 }
 const baseDe = (f, i) => { const c = f.cont; if (c && c.q > 0 && unidadIgual(c.u, i.u) && !unidadIgual(f.u, i.u)) return 'contenido'; return (i.pres || 1) > 1 && !unidadIgual(f.u, i.u) ? 'envase' : 'unidad'; };
 const unidadIgual = (a, b) => { const x = normU(a), y = normU(b); return !!x && (x === y || (x === 'l' && y === 'lts') || (x === 'lts' && y === 'l')); };
+// Lectura de listas en PDF o capturas: las páginas se pasan como imágenes a Claude (capacidad sample) y vuelven como filas.
+function avisoFijo(t) { const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toast.t); }
+async function cargarPdfJs() {
+  if (window.pdfjsLib) return window.pdfjsLib;
+  await new Promise((ok, mal) => { const sc = document.createElement('script'); sc.src = 'vendor/pdf.min.js'; sc.onload = ok; sc.onerror = () => mal(new Error('no se pudo cargar el lector de PDF')); document.head.appendChild(sc); });
+  window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.js';
+  return window.pdfjsLib;
+}
+async function paginasPdf(file) {
+  const lib = await cargarPdfJs(), buf = await file.arrayBuffer();
+  let doc; try { doc = await lib.getDocument({data:buf}).promise; } catch (e) { doc = await lib.getDocument({data:buf, disableWorker:true}).promise; }
+  const out = [];
+  for (let n = 1; n <= Math.min(doc.numPages, 40); n++) {
+    avisoFijo(`Preparando página ${n} de ${doc.numPages}…`);
+    const pg = await doc.getPage(n), v0 = pg.getViewport({scale:1}), sc = Math.min(2.2, 1800 / Math.max(v0.width, v0.height)), vp = pg.getViewport({scale:sc});
+    const cv = document.createElement('canvas'); cv.width = Math.ceil(vp.width); cv.height = Math.ceil(vp.height);
+    const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height);
+    await pg.render({canvasContext:cx, viewport:vp}).promise;
+    out.push(await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.85)));
+  }
+  if (doc.numPages > 40) toast(`El PDF tiene ${doc.numPages} páginas: se leen las primeras 40.`);
+  return out;
+}
+async function leerListaConClaude(file, esPdf, tipo) {
+  const sample = window.claude?.use ? await window.claude.use('sample').catch(() => null) : null;
+  if (!sample) { toast('Leer PDF o capturas necesita abrir la app dentro de Claude. Si no, exportá la lista a Excel.'); return null; }
+  const lim = await sample.limits?.().catch(() => ({})) || {};
+  if (lim.images === false) { toast('Esta vista no permite enviar imágenes a Claude: exportá la lista a Excel.'); return null; }
+  const imgs = esPdf ? await paginasPdf(file) : [file];
+  const que = tipo === 'tar' ? 'una lista de precios de MANO DE OBRA por tarea (construcción, Argentina)' : 'una lista de precios de MATERIALES (construcción, Argentina)';
+  const prompt = `La imagen es una página de ${que}. Transcribí TODAS las filas que tengan un precio, sin inventar ni omitir.
+Devolvé solo JSON: {"iva": "con" | "sin" | "desconocido", "filas": [{"cod": "", "rubro": "", "desc": "", "u": "", "precio": 0}]}.
+- desc: la descripción completa tal como figura (si un título de sección aclara la tarea, agregalo al principio).
+- rubro: el título de la sección o rubro donde está la fila, si lo hay.
+- u: la unidad (m2, m3, ml, u, kg, gl, hs, etc.); si la descripción dice "x m2" o "por ml", usá esa.
+- precio: número sin separador de miles y con punto decimal (ej.: 51467.45). Si hay varias columnas de precio, tomá la de precio sin IVA o neto; si no, la principal.
+- iva: "con" si la lista dice que los precios incluyen IVA, "sin" si dice que no, "desconocido" si no lo dice.
+Si la página no tiene precios, devolvé {"iva":"desconocido","filas":[]}.`;
+  const filas = []; let iva = 'desconocido';
+  for (let k = 0; k < imgs.length; k++) {
+    avisoFijo(`Claude está leyendo ${imgs.length > 1 ? `la página ${k + 1} de ${imgs.length}` : 'la imagen'}…`);
+    let r;
+    try { r = await sample.json(prompt, {images:[imgs[k]], modelTier:'default'}); }
+    catch (e) { toast(e?.code === 'not_granted' ? 'No se dio permiso para usar Claude desde la app.' : e?.code === 'rate_limited' ? 'Claude está ocupado: probá de nuevo en un rato.' : 'No se pudo leer: ' + (e?.message || e)); if (!filas.length) return null; break; }
+    if (r?.iva && r.iva !== 'desconocido') iva = r.iva;
+    for (const f of r?.filas || []) { const pr = typeof f.precio === 'number' ? f.precio : parseNum(String(f.precio ?? '')); if (f.desc && pr > 0) filas.push([String(f.cod ?? ''), String(f.desc).trim(), String(f.u ?? '').trim(), pr, String(f.rubro ?? '')]); }
+  }
+  toast(`Se leyeron ${filas.length} filas. Revisalas antes de cargar.`);
+  if (!filas.length) { toast('No encontré filas con descripción y precio.'); return null; }
+  return [['Código', 'Descripción', 'Unidad', iva === 'con' ? 'Precio con IVA' : iva === 'sin' ? 'Precio sin IVA' : 'Precio', 'Rubro'], ...filas];
+}
 async function importarLista(file, tipo = 'ins') {
   S.ui.lista = {tipo};
-  if (/\.pdf$/i.test(file.name)) return toast('Los PDF no se pueden leer acá: exportalo a Excel o pasámelo por el chat.');
   if (/\.xls$/i.test(file.name)) return toast('Es un Excel antiguo (.xls): abrilo y guardalo como .xlsx.');
-  const buf = await file.arrayBuffer(), rows = /\.(csv|txt)$/i.test(file.name) ? leerCsv(new TextDecoder().decode(buf)) : await leerXlsx(buf);
+  const esImg = /^image\//.test(file.type) || /\.(png|jpe?g|webp|gif|bmp)$/i.test(file.name), esPdf = /\.pdf$/i.test(file.name);
+  const rows = esImg || esPdf ? await leerListaConClaude(file, esPdf, tipo) : await (async () => { const buf = await file.arrayBuffer(); return /\.(csv|txt)$/i.test(file.name) ? leerCsv(new TextDecoder().decode(buf)) : leerXlsx(buf); })();
+  if (!rows) return;
   const {filas, conIva} = interpretarLista(rows);
   if (!filas.length) return toast('No encontré filas con descripción y precio en la primera hoja.');
   const II = idxLista(), IX = indiceInsumos();
@@ -1281,7 +1334,7 @@ function modalLista() {
 function aplicarLista() {
   const L = S.ui.lista, II = idxLista(), fe = today(); let act = 0, nue = 0; snapshot();
   for (const f of L.filas) { if (!f.dest) continue; const pu = Math.round(puLista(L, f) * 100) / 100;
-    if (f.dest === '__nuevo' && L.tipo === 'tar') { S.jornales.push({cod:'T' + (Date.now() + nue).toString(36).toUpperCase(), desc:f.desc, u:normU(f.u) || 'u', basico:pu, cs:false, grupo:'Lista', rubro:L.fuente || 'Lista de mano de obra', aprob:{fecha:fe, fuente:L.fuente, como:'lista'}}); nue++; continue; }
+    if (f.dest === '__nuevo' && L.tipo === 'tar') { S.jornales.push({cod:'T' + (Date.now() + nue).toString(36).toUpperCase(), desc:f.desc, u:normU(f.u) || 'u', basico:pu, cs:false, grupo:'Lista', rubro:f.rubro || L.fuente || 'Lista de mano de obra', aprob:{fecha:fe, fuente:L.fuente, como:'lista'}}); nue++; continue; }
     if (f.dest === '__nuevo') { S.insumos.push({cod:'L' + (Date.now() + nue).toString(36).toUpperCase(), tipo:L.fuente || 'Lista de precios', desc:f.desc, pres:1, u:normU(f.u) || 'u', pu, aprob:{fecha:fe, fuente:L.fuente, como:'lista'}}); nue++; continue; }
     const i = II[f.dest]; if (!i) continue; const t = i.ref || i; (t.hist ||= []).push({fecha:fe, pu:i.pu}); if (i.ref) t.basico = pu; else t.pu = pu; delete t.prop; t.aprob = {fecha:fe, fuente:L.fuente, como:'lista'}; act++; }
   delete S.ui.lista; $('#modal').hidden = true; commit();
