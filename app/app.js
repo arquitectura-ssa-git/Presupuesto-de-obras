@@ -1265,6 +1265,15 @@ async function paginasPdf(file) {
   if (doc.numPages > 40) toast(`El PDF tiene ${doc.numPages} páginas: se leen las primeras 40.`);
   return out;
 }
+// precio escrito a la argentina: 51.467,45 · 118.382 · 1.234.567 · 51467,45 · 51467.45
+function precioAR(v) {
+  if (typeof v === 'number') return v;
+  let t = String(v ?? '').replace(/[^\d.,-]/g, ''); if (!t) return 0;
+  if (t.includes(',') && t.includes('.')) t = t.lastIndexOf(',') > t.lastIndexOf('.') ? t.replace(/\./g, '').replace(',', '.') : t.replace(/,/g, '');
+  else if (t.includes(',')) t = /,\d{3}(,\d{3})*$/.test(t) && !/,\d{1,2}$/.test(t) && (t.match(/,/g).length > 1) ? t.replace(/,/g, '') : t.replace(/\./g, '').replace(',', '.');
+  else if (t.includes('.')) t = /^\d{1,3}(\.\d{3})+$/.test(t) ? t.replace(/\./g, '') : t;
+  const n = parseFloat(t); return isFinite(n) ? n : 0;
+}
 async function leerListaConClaude(file, esPdf, tipo) {
   const sample = window.claude?.use ? await window.claude.use('sample').catch(() => null) : null;
   if (!sample) { toast('Leer PDF o capturas necesita abrir la app dentro de Claude. Si no, exportá la lista a Excel.'); return null; }
@@ -1273,11 +1282,11 @@ async function leerListaConClaude(file, esPdf, tipo) {
   const imgs = esPdf ? await paginasPdf(file) : [file];
   const que = tipo === 'tar' ? 'una lista de precios de MANO DE OBRA por tarea (construcción, Argentina)' : 'una lista de precios de MATERIALES (construcción, Argentina)';
   const prompt = `La imagen es una página de ${que}. Transcribí TODAS las filas que tengan un precio, sin inventar ni omitir.
-Devolvé solo JSON: {"iva": "con" | "sin" | "desconocido", "filas": [{"cod": "", "rubro": "", "desc": "", "u": "", "precio": 0}]}.
+Devolvé solo JSON: {"iva": "con" | "sin" | "desconocido", "colPrecio": "", "filas": [{"cod": "", "rubro": "", "desc": "", "u": "", "precio": "texto"}]}.
 - desc: la descripción completa tal como figura (si un título de sección aclara la tarea, agregalo al principio).
 - rubro: el título de la sección o rubro donde está la fila, si lo hay.
 - u: la unidad (m2, m3, ml, u, kg, gl, hs, etc.); si la descripción dice "x m2" o "por ml", usá esa.
-- precio: número sin separador de miles y con punto decimal (ej.: 51467.45). Si hay varias columnas de precio, tomá la de precio sin IVA o neto; si no, la principal.
+- precio: el precio COPIADO TAL CUAL figura, como texto, con sus puntos y comas (ej.: "51.467,45" o "$ 118.382"). No lo conviertas ni redondees. Si hay varias columnas de precio, tomá la de precio sin IVA o neto; si no, la principal, y decí cuál en "colPrecio".
 - iva: "con" si la lista dice que los precios incluyen IVA, "sin" si dice que no, "desconocido" si no lo dice.
 Si la página no tiene precios, devolvé {"iva":"desconocido","filas":[]}.`;
   const filas = []; let iva = 'desconocido';
@@ -1287,7 +1296,7 @@ Si la página no tiene precios, devolvé {"iva":"desconocido","filas":[]}.`;
     try { r = await sample.json(prompt, {images:[imgs[k]], modelTier:'default'}); }
     catch (e) { toast(e?.code === 'not_granted' ? 'No se dio permiso para usar Claude desde la app.' : e?.code === 'rate_limited' ? 'Claude está ocupado: probá de nuevo en un rato.' : 'No se pudo leer: ' + (e?.message || e)); if (!filas.length) return null; break; }
     if (r?.iva && r.iva !== 'desconocido') iva = r.iva;
-    for (const f of r?.filas || []) { const pr = typeof f.precio === 'number' ? f.precio : parseNum(String(f.precio ?? '')); if (f.desc && pr > 0) filas.push([String(f.cod ?? ''), String(f.desc).trim(), String(f.u ?? '').trim(), pr, String(f.rubro ?? '')]); }
+    for (const f of r?.filas || []) { const pr = precioAR(f.precio); if (f.desc && pr > 0) filas.push([String(f.cod ?? ''), String(f.desc).trim(), String(f.u ?? '').trim(), pr, String(f.rubro ?? '')]); }
   }
   toast(`Se leyeron ${filas.length} filas. Revisalas antes de cargar.`);
   if (!filas.length) { toast('No encontré filas con descripción y precio.'); return null; }
