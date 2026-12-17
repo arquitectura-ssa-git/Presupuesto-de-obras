@@ -293,8 +293,12 @@ def main():
     apus.append({'id': 'SSA CUB-PANEL', 'desc': 'Cubierta de panel sándwich Foilroof 50 mm s/ estructura metálica existente (+ flete global)', 'u': 'm2',
                  'rubro': 'Cubiertas', 'mat': [{'cod': 'FOILROOF50', 'cc': 1.05}, {'cod': 'KITFIJPANEL', 'cc': 4}, {'cod': 'FLETEPANEL', 'cc': round(1 / 150, 6)}],
                  'mo': [{'cod': 'AYC160', 'cc': 1}], 'eq': [], 'origen': 'Estudio SSA: comparativa de proveedores (14/12/2026)'})
+    # cada tarea AyC también como análisis de solo mano de obra (pedido del usuario 17/12/2026), para encontrarla en Análisis de precios
+    for t in tareas:
+        apus.append({'id': t['cod'], 'desc': t['desc'], 'u': t['u'], 'rubro': t['rubro'], 'mat': [], 'mo': [{'cod': t['cod'], 'cc': 1}], 'eq': [],
+                     'origen': 'Revista AyC nov-2026, lista N°102 de mano de obra'})
     data = {
-        'version': 7, 'fecha': FECHA, 'hierroKg': codigo['HIERRO TORSIONADO'],
+        'version': 8, 'fecha': FECHA, 'hierroKg': codigo['HIERRO TORSIONADO'],
         'fuentes': {k: {'nombre': v[0], 'url': v[1]} for k, v in FUENTES.items()},
         'insumos': insumos, 'apus': apus, 'tareas': tareas, 'ref': ref,
         'jornales': {k: {'pu': v, 'fuente': 'U', 'nota': 'valor hora sin cargas', 'fecha': FECHA} for k, v in jornales.items()},
