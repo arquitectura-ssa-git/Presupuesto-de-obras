@@ -293,8 +293,17 @@ def main():
     apus.append({'id': 'SSA CUB-PANEL', 'desc': 'Cubierta de panel sándwich Foilroof 50 mm s/ estructura metálica existente (+ flete global)', 'u': 'm2',
                  'rubro': 'Cubiertas', 'mat': [{'cod': 'FOILROOF50', 'cc': 1.05}, {'cod': 'KITFIJPANEL', 'cc': 4}, {'cod': 'FLETEPANEL', 'cc': round(1 / 150, 6)}],
                  'mo': [{'cod': 'AYC160', 'cc': 1}], 'eq': [], 'origen': 'Estudio SSA: comparativa de proveedores (14/12/2026)'})
+    # instalación eléctrica, solo mano de obra: precios unitarios del estudio (18/12/2026)
+    IE = [('Tablero seccional para 24 circuitos', 650000), ('Boca de luz (interior)', 45000), ('Toma corriente común 220 V', 45000),
+          ('Toma de red/tel', 45000), ('Toma TV', 45000), ('Portero', 45000), ('Alimentación para bomba elevadora', 45000),
+          ('Alimentación para bomba cloacal (380 V)', 60000), ('Automático de cisterna (subsuelo)', 45000), ('Alimentación para aire acondicionado', 45000)]
+    for k, (d, pu) in enumerate(IE, 1):
+        cod = f'IE{k:02d}'
+        tareas.append({'cod': cod, 'rubro': 'Electricidad', 'desc': f'MO {d}', 'u': 'u', 'pu': pu, 'grupo': 'Estudio'})
+        apus.append({'id': f'IE {k}', 'desc': f'{d} – solo mano de obra', 'u': 'u', 'rubro': 'Instalación eléctrica', 'mat': [], 'mo': [{'cod': cod, 'cc': 1}], 'eq': [],
+                     'origen': 'Precios del estudio (18/12/2026)'})
     data = {
-        'version': 9, 'fecha': FECHA, 'hierroKg': codigo['HIERRO TORSIONADO'],
+        'version': 10, 'fecha': FECHA, 'hierroKg': codigo['HIERRO TORSIONADO'],
         'fuentes': {k: {'nombre': v[0], 'url': v[1]} for k, v in FUENTES.items()},
         'insumos': insumos, 'apus': apus, 'tareas': tareas, 'ref': ref,
         'jornales': {k: {'pu': v, 'fuente': 'U', 'nota': 'valor hora sin cargas', 'fecha': FECHA} for k, v in jornales.items()},

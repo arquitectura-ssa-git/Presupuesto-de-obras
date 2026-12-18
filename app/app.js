@@ -182,7 +182,7 @@ function aplicarCatalogo(s) {
   // versión 9: se quitan los análisis por tarea AyC de la v8 (confusos), salvo los ya usados en algún cómputo
   { const usados = new Set(s.obras.flatMap(o => o.items.map(it => String(it.apu)))); s.apus = s.apus.filter(a => !(/^AYC\d+$/.test(String(a.id)) && a.origen?.startsWith('Revista AyC') && !usados.has(String(a.id)))); }
   const js = new Set(s.jornales.map(j => j.cod));
-  C.tareas.forEach(t => { if (!js.has(t.cod)) s.jornales.push({cod:t.cod, desc:t.desc, u:t.u, basico:t.pu, cs:false, grupo:'AyC', rubro:t.rubro}); });
+  C.tareas.forEach(t => { if (!js.has(t.cod)) s.jornales.push({cod:t.cod, desc:t.desc, u:t.u, basico:t.pu, cs:false, grupo:t.grupo || 'AyC', rubro:t.rubro}); });
   s.refAyC = C.ref; s.fuentes = C.fuentes; s.catalogo = {version:C.version, fecha:C.fecha, nuevo:!s.catalogo};
 }
 const pendientes = () => [...S.insumos.filter(i => i.prop).map(x => ({x, t:'ins'})), ...S.jornales.filter(j => j.prop).map(x => ({x, t:'jor'}))];
