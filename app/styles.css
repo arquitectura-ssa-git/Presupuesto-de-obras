@@ -190,3 +190,17 @@ button.xs.edit{color:inherit;margin:0 2px 0 0}
 .doc.pdf *{font-variation-settings:normal!important;letter-spacing:normal}
 .doc.pdf .no-print{display:none!important}
 .doc.pdf .scroll{overflow:visible;border:0;max-height:none}
+
+/* asistente */
+.chat-btn{position:fixed;right:18px;bottom:18px;z-index:25;background:var(--brick);border-color:var(--brick);color:#fff;border-radius:999px;padding:10px 18px;box-shadow:0 4px 14px rgb(0 0 0 / .2)}
+.chat{position:fixed;right:18px;bottom:70px;z-index:26;width:min(420px,calc(100vw - 36px));height:min(560px,calc(100vh - 100px));display:flex;flex-direction:column;background:var(--bg);color:var(--ink);border:1px solid var(--rule);border-radius:12px;box-shadow:0 10px 30px rgb(0 0 0 / .25);overflow:hidden}
+.chat[hidden]{display:none}
+.chat header{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--rule);background:var(--soft)}
+.chat header .small{flex:1}
+.chat-log{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
+.cm{max-width:88%;padding:8px 11px;border-radius:10px;white-space:pre-wrap;line-height:1.4;overflow-wrap:anywhere}
+.cm.yo{align-self:flex-end;background:var(--brick-soft)}
+.cm.ia{align-self:flex-start;background:var(--soft)}
+.chat-in{display:flex;gap:8px;padding:10px;border-top:1px solid var(--rule)}
+.chat-in textarea{flex:1;resize:none;font:inherit;padding:8px;border:1px solid var(--rule);border-radius:8px;background:var(--input);color:var(--ink)}
+@media print{.chat,.chat-btn{display:none!important}}

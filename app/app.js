@@ -1667,6 +1667,121 @@ $('#modal').addEventListener('change', e => {
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (PK) return cerrarBuscador(); $('#modal').hidden = true; } if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); $('#undoBtn').click(); } });
 window.addEventListener('hashchange', () => { render(); $('#main').focus({preventScroll:true}); window.scrollTo(0, 0); });
 
+// ===== Asistente: caja de chat con Claude en todas las pestañas (capacidad sample con herramientas de la página) =====
+const PESTANAS = {inicio:'Resumen', insumos:'Insumos y jornales', apu:'Análisis de precios', presupuesto:'Cómputo y presupuesto', plan:'Plan y curva de inversión', compras:'Compras anticipadas', pliego:'Pliego para cotizar', contratos:'Contratos y órdenes', certificados:'Mediciones y certificados', general:'Certificado general'};
+const AS = {msgs:[], ocupado:false, ctrl:null, cambios:0};
+const nrm = t => sinTilde(String(t ?? '')).toLowerCase();
+const coincideAs = (txt, q) => { const w = nrm(q).split(/\s+/).filter(Boolean); const t = nrm(txt); return w.every(x => t.includes(x)); };
+const r2 = n => Math.round((n || 0) * 100) / 100;
+function rubroDeObra(o, nombre) {
+  const n = String(nombre || '').trim() || 'General';
+  const base = t => nrm(t).replace(/[^a-z0-9 ]/g, '').replace(/s\b/g, '').trim();
+  let r = o.rubros.find(x => x.cod === n || base(x.nombre) === base(n)) || o.rubros.find(x => base(x.nombre).startsWith(base(n)) || base(n).startsWith(base(x.nombre)));
+  if (!r) { r = {cod:String(Math.max(0, ...o.rubros.map(y => +y.cod).filter(Number.isFinite)) + 1), nombre:n}; o.rubros.push(r); }
+  return r;
+}
+function sigCod(o, r) { const n = Math.max(0, ...o.items.filter(i => i.rubro === r.cod).map(i => +String(i.cod).split('.').pop()).filter(Number.isFinite)) + 1; return `${r.cod}.${n}`; }
+function bloqueada(o) { if (o.bloqueo) throw new Error('El presupuesto de esta obra está bloqueado: desbloquealo en Cómputo y presupuesto para cambiar ítems.'); }
+const cambio = fn => { snapshot(); try { const r = fn(); AS.cambios++; commit(); return r; } catch (e) { hist.pop(); throw e; } };
+const HERR = [
+  {name:'ver_estado', description:'Pestaña abierta, obras disponibles, datos y totales de la obra activa, rubros y parámetros (gastos generales, beneficio, IVA, cargas sociales).', inputSchema:{type:'object', properties:{}},
+   execute:() => { const o = O(), P = presu(o); return {pestana:PESTANAS[route()] || route(), obras:S.obras.map(x => ({id:x.id, nombre:x.nombre, activa:x.id === o.id})),
+     obra:{nombre:o.nombre, etapa:o.etapa, comitente:o.comitente, ubicacion:o.ubicacion, sup:o.sup, inicio:o.inicio, semanas:o.semanas, soloManoDeObra:!!o.soloMO, bloqueada:!!o.bloqueo, items:o.items.length, contratos:o.contratos.length, certificados:o.certificados.length, totalSinIVA:Math.round(P.total)},
+     rubros:P.porRubro.map(x => ({cod:x.r.cod, nombre:x.r.nombre, items:x.rows.length, total:Math.round(x.total)})), params:S.params}; }},
+  {name:'buscar', description:'Busca en la base por palabras. tipo: "analisis" (análisis de precios), "insumo" (materiales), "tarea" (mano de obra por tarea y jornales), "item" (ítems del cómputo de la obra activa). Devuelve hasta 20.', inputSchema:{type:'object', properties:{tipo:{type:'string', enum:['analisis', 'insumo', 'tarea', 'item']}, texto:{type:'string'}}, required:['tipo', 'texto']},
+   execute:({tipo, texto}) => { const II = insIdx(), A = apuIdx();
+     if (tipo === 'analisis') return S.apus.filter(a => coincideAs(`${a.id} ${a.desc} ${a.rubro}`, texto)).slice(0, 20).map(a => ({id:String(a.id), desc:a.desc, u:a.u, rubro:a.rubro, precio:Math.round(apuCalc(a, II).pu)}));
+     if (tipo === 'insumo') return S.insumos.filter(i => coincideAs(`${i.cod} ${i.desc} ${i.tipo} ${i.marca || ''}`, texto)).slice(0, 20).map(i => ({cod:i.cod, desc:i.desc, u:i.u, presentacion:i.pres, precioSinIVA:r2(i.pu), aAprobar:!!i.prop, fuente:i.fuente || ''}));
+     if (tipo === 'tarea') return S.jornales.filter(j => coincideAs(`${j.cod} ${j.desc} ${j.rubro || ''}`, texto)).slice(0, 20).map(j => ({cod:j.cod, desc:j.desc, u:j.u, precio:r2(j.basico), grupo:j.grupo || 'jornal'}));
+     return presu().rows.filter(r => coincideAs(`${r.it.cod} ${r.it.desc}`, texto)).slice(0, 20).map(r => ({cod:r.it.cod, desc:r.it.desc, u:r.it.u, cantidad:r.it.q, analisis:r.it.apu, pu:Math.round(r.pu)})); }},
+  {name:'ver_items', description:'Lista los ítems del cómputo de la obra activa (opcional: solo un rubro, por nombre o código), con cantidad, análisis asignado y precio.', inputSchema:{type:'object', properties:{rubro:{type:'string'}}},
+   execute:({rubro} = {}) => { const o = O(), r = rubro && o.rubros.find(x => x.cod === rubro || nrm(x.nombre) === nrm(rubro));
+     return presu(o).rows.filter(x => !r || x.it.rubro === r.cod).slice(0, 150).map(x => ({cod:x.it.cod, rubro:o.rubros.find(y => y.cod === x.it.rubro)?.nombre, desc:x.it.desc, u:x.it.u, cantidad:x.it.q, analisis:x.it.apu, pu:Math.round(x.pu), parcial:Math.round(x.parc)})); }},
+  {name:'ver_analisis', description:'Detalle de un análisis de precios por su id: materiales, mano de obra y precio.', inputSchema:{type:'object', properties:{id:{type:'string'}}, required:['id']},
+   execute:({id}) => { const a = apuIdx()[String(id)]; if (!a) throw new Error('No existe el análisis ' + id); const c = apuCalc(a);
+     return {id:String(a.id), desc:a.desc, u:a.u, rubro:a.rubro, materiales:c.mat.map(l => ({cod:l.cod, desc:l.desc, u:l.u, cantidad:l.cc, pu:r2(l.pu)})), manoDeObra:c.mo.map(l => ({cod:l.cod, desc:l.desc, u:l.u, cantidad:l.cc, pu:r2(l.pu)})), costoDirecto:Math.round(c.costo), precio:Math.round(c.pu)}; }},
+  {name:'ir_a', description:'Abre una pestaña de la app.', inputSchema:{type:'object', properties:{pestana:{type:'string', enum:Object.keys(PESTANAS)}}, required:['pestana']},
+   execute:({pestana}) => { location.hash = pestana; return 'ok'; }},
+  {name:'cambiar_obra', description:'Cambia la obra activa por su id (ver_estado lista las obras).', inputSchema:{type:'object', properties:{id:{type:'string'}}, required:['id']},
+   execute:({id}) => { if (!S.obras.some(o => o.id === id)) throw new Error('No existe esa obra'); S.obraId = id; commit(); return 'ok'; }},
+  {name:'crear_obra', description:'Crea una obra nueva vacía y la deja activa.', inputSchema:{type:'object', properties:{nombre:{type:'string'}, comitente:{type:'string'}, ubicacion:{type:'string'}, sup:{type:'number'}, inicio:{type:'string', description:'AAAA-MM-DD'}, semanas:{type:'number'}, soloManoDeObra:{type:'boolean'}}, required:['nombre']},
+   execute:d => cambio(() => { const id = 'o' + Date.now().toString(36);
+     S.obras.push({id, nombre:d.nombre, etapa:'', comitente:d.comitente || '', ubicacion:d.ubicacion || 'San Miguel de Tucumán', sup:d.sup || 0, fechaPresu:today(), inicio:d.inicio || today(), semanas:d.semanas || 12, soloMO:!!d.soloManoDeObra,
+       rubros:[], items:[], contratos:[], certificados:[], ordenes:[], generales:[], indCliente:{general:1, rubros:{}, items:{}}, compras:{}, gastos:{}, specs:{}, obs:['Los precios no incluyen IVA.']});
+     S.obraId = id; return {id}; })},
+  {name:'editar_obra', description:'Cambia datos generales de la obra activa.', inputSchema:{type:'object', properties:{nombre:{type:'string'}, etapa:{type:'string'}, comitente:{type:'string'}, ubicacion:{type:'string'}, sup:{type:'number'}, inicio:{type:'string'}, semanas:{type:'number'}, soloManoDeObra:{type:'boolean'}}},
+   execute:d => cambio(() => { const o = O(); for (const k of ['nombre', 'etapa', 'comitente', 'ubicacion', 'sup', 'inicio']) if (d[k] != null) o[k] = d[k];
+     if (d.soloManoDeObra != null) o.soloMO = d.soloManoDeObra;
+     if (d.semanas && d.semanas !== o.semanas) { o.semanas = d.semanas; o.items.forEach(i => { i.plan = (i.plan || []).slice(0, d.semanas); while (i.plan.length < d.semanas) i.plan.push(0); }); } return 'ok'; })},
+  {name:'agregar_items', description:'Agrega ítems al cómputo de la obra activa. rubro: nombre de un rubro existente de la obra (ver_estado los lista); se crea solo si no hay uno equivalente. analisis: id de un análisis existente (opcional; sin análisis el ítem queda sin precio salvo que se den precioMaterial/precioManoDeObra por unidad, sin IVA).', inputSchema:{type:'object', properties:{items:{type:'array', items:{type:'object', properties:{rubro:{type:'string'}, desc:{type:'string'}, u:{type:'string'}, cantidad:{type:'number'}, analisis:{type:'string'}, precioMaterial:{type:'number'}, precioManoDeObra:{type:'number'}}, required:['desc', 'u', 'cantidad']}}}, required:['items']},
+   execute:({items}) => cambio(() => { const o = O(), A = apuIdx(); bloqueada(o);
+     return items.map(d => { if (d.analisis && !A[String(d.analisis)]) throw new Error('No existe el análisis ' + d.analisis); const r = rubroDeObra(o, d.rubro), cod = sigCod(o, r);
+       o.items.push({cod, rubro:r.cod, desc:d.desc, u:normU(d.u) || 'u', q:d.cantidad || 0, apu:d.analisis ? String(d.analisis) : null, pumat:d.analisis ? 0 : d.precioMaterial || 0, pumo:d.analisis ? 0 : d.precioManoDeObra || 0, plan:Array(o.semanas).fill(0)}); return cod; }); })},
+  {name:'editar_item', description:'Modifica un ítem del cómputo por su código (ej. "3.2"). analisis: "" para quitarlo.', inputSchema:{type:'object', properties:{cod:{type:'string'}, desc:{type:'string'}, u:{type:'string'}, cantidad:{type:'number'}, analisis:{type:'string'}, precioMaterial:{type:'number'}, precioManoDeObra:{type:'number'}}, required:['cod']},
+   execute:d => cambio(() => { const o = O(); bloqueada(o); const it = o.items.find(i => i.cod === d.cod); if (!it) throw new Error('No existe el ítem ' + d.cod);
+     if (d.analisis && !apuIdx()[String(d.analisis)]) throw new Error('No existe el análisis ' + d.analisis);
+     if (d.desc != null) it.desc = d.desc; if (d.u != null) it.u = normU(d.u); if (d.cantidad != null) it.q = d.cantidad;
+     if (d.analisis != null) it.apu = d.analisis ? String(d.analisis) : null; if (d.precioMaterial != null) it.pumat = d.precioMaterial; if (d.precioManoDeObra != null) it.pumo = d.precioManoDeObra; return 'ok'; })},
+  {name:'borrar_item', description:'Elimina un ítem del cómputo. No se puede si tiene avance certificado.', inputSchema:{type:'object', properties:{cod:{type:'string'}}, required:['cod']},
+   execute:({cod}) => cambio(() => { const o = O(); bloqueada(o); const k = o.items.findIndex(i => i.cod === cod); if (k < 0) throw new Error('No existe el ítem ' + cod);
+     if (JSON.stringify(o.certificados).includes(`"${cod}"`)) throw new Error('El ítem tiene mediciones o certificados: no se borra.'); o.items.splice(k, 1); return 'ok'; })},
+  {name:'crear_insumo', description:'Crea un material en la base. precio: el del envase/presentación; pres: cuánto trae el envase en la unidad u (ej. bolsa 25 kg → u "kg", pres 25). conIva: si el precio incluye IVA.', inputSchema:{type:'object', properties:{desc:{type:'string'}, tipo:{type:'string'}, u:{type:'string'}, pres:{type:'number'}, precio:{type:'number'}, conIva:{type:'boolean'}, fuente:{type:'string'}, marca:{type:'string'}}, required:['desc', 'u', 'precio']},
+   execute:d => cambio(() => { const cod = 'N' + String(S.insumos.filter(x => /^N\d+$/.test(x.cod)).length + 1).padStart(3, '0'), pres = d.pres || 1;
+     S.insumos.unshift({cod, tipo:d.tipo || 'Otros', desc:d.desc, u:normU(d.u) || 'u', pres, pu:r2(d.precio / (d.conIva ? 1 + S.params.iva : 1) / pres), fuente:d.fuente || 'Asistente', marca:d.marca || '', obs:'', aprob:{fecha:today(), fuente:d.fuente || 'Asistente', como:'asistente'}}); return {cod}; })},
+  {name:'cambiar_precio_insumo', description:'Actualiza el precio de un material existente. precio: del envase/presentación del insumo.', inputSchema:{type:'object', properties:{cod:{type:'string'}, precio:{type:'number'}, conIva:{type:'boolean'}, fuente:{type:'string'}}, required:['cod', 'precio']},
+   execute:d => cambio(() => { const i = insIdx()[d.cod]; if (!i) throw new Error('No existe el insumo ' + d.cod); const pu = r2(d.precio / (d.conIva ? 1 + S.params.iva : 1) / (i.pres || 1));
+     (i.hist ||= []).push({fecha:today(), pu:i.pu}); i.pu = pu; if (d.fuente) i.fuente = d.fuente; delete i.prop; i.aprob = {fecha:today(), fuente:d.fuente || 'Asistente', como:'asistente'}; return {puSinIVA:pu}; })},
+  {name:'cambiar_precio_tarea', description:'Actualiza el precio de una tarea de mano de obra o jornal (sin IVA).', inputSchema:{type:'object', properties:{cod:{type:'string'}, precio:{type:'number'}}, required:['cod', 'precio']},
+   execute:d => cambio(() => { const j = S.jornales.find(x => x.cod === d.cod); if (!j) throw new Error('No existe ' + d.cod); j.basico = d.precio; delete j.prop; j.aprob = {fecha:today(), fuente:'Asistente', como:'asistente'}; return 'ok'; })},
+  {name:'crear_analisis', description:'Crea un análisis de precios. materiales: [{cod insumo, cantidad}], manoDeObra: [{cod jornal o tarea, cantidad}]. Verificá los códigos con buscar antes.', inputSchema:{type:'object', properties:{desc:{type:'string'}, u:{type:'string'}, rubro:{type:'string'}, materiales:{type:'array', items:{type:'object', properties:{cod:{type:'string'}, cantidad:{type:'number'}}}}, manoDeObra:{type:'array', items:{type:'object', properties:{cod:{type:'string'}, cantidad:{type:'number'}}}}}, required:['desc', 'u']},
+   execute:d => cambio(() => { const II = insIdx(), J = new Set(S.jornales.map(j => j.cod));
+     for (const l of d.materiales || []) if (!II[l.cod]) throw new Error('No existe el insumo ' + l.cod);
+     for (const l of d.manoDeObra || []) if (!J.has(l.cod) && !II[l.cod]) throw new Error('No existe la tarea o jornal ' + l.cod);
+     const n = Math.max(0, ...S.apus.map(a => +String(a.id).replace(/^AS /, '')).filter(Number.isFinite)) + 1, id = 'AS ' + n;
+     S.apus.push({id, desc:d.desc, u:normU(d.u) || 'u', rubro:d.rubro || 'General', mat:(d.materiales || []).map(l => ({cod:l.cod, cc:l.cantidad})), mo:(d.manoDeObra || []).map(l => ({cod:l.cod, cc:l.cantidad})), eq:[], origen:'Asistente (' + today() + ')'});
+     return {id, precio:Math.round(apuCalc(S.apus.at(-1)).pu)}; })},
+];
+function sistemaAsistente() {
+  return `Sos el asistente de "Presupuesto de Obra", la app de presupuestos de un estudio de arquitectura de Tucumán, Argentina. Hablás en español rioplatense, breve y claro.
+La app encadena: insumos y jornales → análisis de precios (APU) → cómputo y presupuesto de cada obra → plan y curva de inversión → compras → pliego → contratos → mediciones y certificados → certificado general al comitente.
+El usuario está en la pestaña "${PESTANAS[route()] || route()}" de la obra "${O().nombre}". Ayudalo con esa pestaña: explicá cómo cargar, consultá datos con las herramientas y hacé cargas cuando te lo pida.
+Reglas:
+- Todos los precios de la app son SIN IVA. Si te dan un precio con IVA, pasalo a sin IVA (o usá conIva) y decilo.
+- Antes de asignar un análisis o insumo, buscá su código con "buscar"; no inventes códigos.
+- Si el pedido es ambiguo o grande (borrar, cambiar muchos precios), preguntá antes de cargar.
+- Después de cada carga, decí en una línea qué cambiaste y que se puede deshacer con el botón Deshacer.
+- Para contratos, certificados, plan, compras y pliego no tenés herramientas de carga: explicá paso a paso cómo hacerlo en la pantalla.
+- Los precios del presupuestador son la base; a contratistas se les aplica un índice de ajuste y al comitente el índice del estudio.`;
+}
+function pintarChat() {
+  const box = $('#chatLog'); if (!box) return;
+  box.replaceChildren(...AS.msgs.map(m => { const d = document.createElement('div'); d.className = 'cm ' + (m.role === 'user' ? 'yo' : 'ia'); d.textContent = m.content; return d; }));
+  if (!AS.msgs.length) { const d = document.createElement('div'); d.className = 'cm ia mute'; d.textContent = `Hola. Estoy para ayudarte con la carga en cada pestaña. Ahora estás en ${PESTANAS[route()] || 'la app'}. Probá: "agregá 30 m² de mampostería Brimax de 15 al rubro Mampostería" o "¿cuánto suma el rubro eléctrico?".`; box.append(d); }
+  box.scrollTop = box.scrollHeight;
+  $('#chatSend').textContent = AS.ocupado ? 'Detener' : 'Enviar';
+}
+async function enviarChat() {
+  if (AS.ocupado) { AS.ctrl?.abort(); return; }
+  const inp = $('#chatIn'), t = inp.value.trim(); if (!t) return;
+  const sample = window.claude?.use ? await window.claude.use('sample').catch(() => null) : null;
+  if (!sample) { AS.msgs.push({role:'user', content:t}, {role:'assistant', content:'El asistente funciona cuando la app está abierta dentro de Claude.'}); inp.value = ''; return pintarChat(); }
+  inp.value = ''; AS.msgs.push({role:'user', content:t}); const resp = {role:'assistant', content:'Pensando…'}; AS.msgs.push(resp);
+  AS.ocupado = true; AS.ctrl = new AbortController(); AS.cambios = 0; pintarChat();
+  const hist = AS.msgs.slice(0, -1).slice(-16).map(m => ({...m}));
+  hist[hist.length - 1] = {role:'user', content:`${sistemaAsistente()}\n\n---\nPedido del usuario: ${t}`};
+  const tools = HERR.map(h => ({...h, execute:async x => { try { return await h.execute(x || {}); } catch (e) { throw new Error(e.message); } }}));
+  try { const r = await sample(hist, {tools, signal:AS.ctrl.signal, cache:false, onText:({text}) => { resp.content = text || 'Pensando…'; pintarChat(); }}); resp.content = r.text || '(sin respuesta)'; }
+  catch (e) { resp.content = e?.name === 'AbortError' ? (resp.content === 'Pensando…' ? 'Detenido.' : resp.content + ' [detenido]') : e?.code === 'not_granted' ? 'No se dio permiso para usar Claude desde la app.' : e?.code === 'rate_limited' ? 'Claude está ocupado: probá de nuevo en un rato.' : 'No pude responder: ' + (e?.message || e); }
+  AS.ocupado = false; AS.ctrl = null; pintarChat();
+  if (AS.cambios) toast(`El asistente hizo ${AS.cambios} cambio${AS.cambios > 1 ? 's' : ''}. Podés deshacerlos con Deshacer.`);
+}
+function abrirChat(v) { const p = $('#chatPanel'); p.hidden = !v; $('#chatBtn').setAttribute('aria-expanded', String(v)); if (v) { pintarChat(); $('#chatIn').focus(); } }
+$('#chatBtn').addEventListener('click', () => abrirChat($('#chatPanel').hidden));
+$('#chatX').addEventListener('click', () => abrirChat(false));
+$('#chatNuevo').addEventListener('click', () => { if (AS.ocupado) return; AS.msgs = []; pintarChat(); });
+$('#chatSend').addEventListener('click', enviarChat);
+$('#chatIn').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); enviarChat(); } e.stopPropagation(); });
+window.addEventListener('hashchange', () => { if (!$('#chatPanel').hidden && !AS.msgs.length) pintarChat(); });
 S = migrar(load());
 if (S.catalogo?.nuevo) { delete S.catalogo.nuevo; save(); setTimeout(() => toast(`Se cargaron ${S.apus.filter(a => String(a.id).startsWith('CI ')).length} análisis del cuadernillo y precios nuevos: hay ${pendientes().length} precios de internet para aprobar en Insumos y jornales.`), 400); }
 S.ui ||= {};

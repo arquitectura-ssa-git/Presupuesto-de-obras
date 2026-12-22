@@ -40,6 +40,12 @@
   </main>
 </div>
 <div id="modal" class="modal" hidden></div>
+<button id="chatBtn" class="chat-btn no-print" type="button" aria-expanded="false" aria-controls="chatPanel" title="Asistente">Asistente</button>
+<section id="chatPanel" class="chat no-print" hidden aria-label="Asistente">
+  <header><b>Asistente</b><span class="small mute">Claude · ve la pestaña abierta</span><button id="chatNuevo" class="ghost xs" type="button">Nuevo</button><button id="chatX" class="ghost xs" type="button" aria-label="Cerrar asistente">✕</button></header>
+  <div id="chatLog" class="chat-log" role="log" aria-live="polite"></div>
+  <div class="chat-in"><textarea id="chatIn" rows="2" placeholder="Pedile que cargue, busque o explique…" aria-label="Mensaje al asistente"></textarea><button id="chatSend" class="brick" type="button">Enviar</button></div>
+</section>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <script src="seed.js"></script>
 <script src="catalogo.js"></script>
