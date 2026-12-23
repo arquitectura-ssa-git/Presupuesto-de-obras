@@ -206,10 +206,13 @@ button.xs.edit{color:inherit;margin:0 2px 0 0}
 @media print{.chat,.chat-btn{display:none!important}}
 
 /* PDF: nada se sale del ancho de la hoja */
-.doc.pdf{width:700px;max-width:700px;box-sizing:border-box;overflow-wrap:anywhere;font-family:Arial,Helvetica,sans-serif}
+.doc.pdf{width:712px;max-width:712px;box-sizing:border-box;overflow-wrap:anywhere;font-family:Arial,Helvetica,sans-serif}
 .doc.pdf *{max-width:100%;box-sizing:border-box}
 .doc.pdf .rotulo{grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr)}
 .doc.pdf table{width:100%;table-layout:auto}
 .doc.pdf td,.doc.pdf th{overflow-wrap:anywhere;word-break:break-word}
 .doc.pdf td.n,.doc.pdf th.n{white-space:normal;overflow-wrap:normal;word-break:normal}
 .doc.pdf img,.doc.pdf svg{max-width:100%;height:auto}
+
+/* html2pdf centra su contenedor con margin:auto; la captura usa la posición de la ventana real y la copia puede quedar corrida. Siempre a la izquierda. */
+.html2pdf__container{margin:0!important;left:0!important;right:auto!important}
