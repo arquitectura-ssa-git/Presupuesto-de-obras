@@ -1128,18 +1128,26 @@ async function importarComputo(file) {
   S.ui.imp = {archivo:file.name, nombre:file.name.replace(/\.\w+$/, ''), destino:'nueva', ...C};
   modalImport();
 }
+// costo base (sin IVA, por unidad) editable antes de importar: con análisis se muestra el del análisis; sin análisis se carga a mano
+function costoBaseImp(it, k, A, II, soloMO) {
+  const a = it.apu && A[it.apu];
+  if (a) { const c = apuCalc(a, II); return `<td class="n small mute">${soloMO ? '—' : money(c.pumat)}</td><td class="n small mute">${money(c.pumo)}</td>`; }
+  const mat = it.pumat ?? (it.pumo != null ? 0 : it.pu || 0), mo = it.pumo ?? 0;
+  const inp = (q, v, l) => `<input class="num" inputmode="decimal" data-i="${q}" data-k="${k}" value="${v ? esc(inNum(v)) : ''}" placeholder="0" aria-label="${l} de ${esc(it.desc)}" style="width:120px">`;
+  return `<td class="n">${soloMO ? '<span class="mute small">—</span>' : inp('pmat', mat, 'Costo base material')}</td><td class="n">${inp('pmo', mo, 'Costo base mano de obra')}</td>`;
+}
 function modalImport() {
   const I = S.ui.imp, A = apuIdx(), II = insIdx(), o = O(), asig = I.items.filter(i => i.apu).length;
   const opt = it => `<option value="">Precio manual${it.pu || it.pumo || it.pumat ? ` (${money((it.pumat || 0) + (it.pumo || 0) || it.pu)} del archivo)` : ''}</option>${it.sug.map(x => `<option value="${esc(x.id)}" ${x.id === it.apu ? 'selected' : ''}>${Math.round(Math.min(1, x.s) * 100)} % · ${esc(A[x.id].desc.slice(0, 60))} · ${esc(A[x.id].u)} · ${money(apuCalc(A[x.id], II).pu)}</option>`).join('')}${it.apu && !it.sug.some(x => x.id === it.apu) ? `<option value="${esc(it.apu)}" selected>${esc(A[it.apu]?.desc || it.apu)}</option>` : ''}<option value="__buscar">🔍 Buscar otro análisis por palabras…</option>`;
   const m = $('#modal'); m.hidden = false;
   m.innerHTML = `<div class="box wide" role="dialog" aria-modal="true" aria-label="Importar cómputo"><h2 style="margin-top:0">Importar cómputo</h2>
-    <p class="small">${esc(I.archivo)}: <b>${I.items.length} ítems</b> en ${I.rubros.length} rubros. A <b>${asig}</b> les asigné el análisis de precios más parecido; el porcentaje indica cuánto se parecen. Revisá los que quedaron en precio manual o con porcentaje bajo: en cada fila tenés las 5 mejores opciones, y después podés elegir cualquier otro análisis en Cómputo y presupuesto.</p>
+    <p class="small">${esc(I.archivo)}: <b>${I.items.length} ítems</b> en ${I.rubros.length} rubros. A <b>${asig}</b> les asigné el análisis de precios más parecido; el porcentaje indica cuánto se parecen. Revisá los que quedaron en precio manual o con porcentaje bajo: en cada fila tenés las 5 mejores opciones. Si un ítem no tiene análisis, cargale acá su costo base por unidad (material y mano de obra, sin IVA); después podés cambiarlo en Cómputo y presupuesto.</p>
     <div class="grid-f" style="grid-template-columns:1fr 1fr;margin:8px 0"><label class="f">Destino<select data-i="destino"><option value="nueva">Obra nueva</option><option value="actual" ${I.destino === 'actual' ? 'selected' : ''} ${o.bloqueo ? 'disabled' : ''}>Agregar a ${esc(o.nombre)}${o.bloqueo ? ' (bloqueada)' : ''}</option></select></label>
       <label class="f" style="flex-direction:row;align-items:center;gap:8px;grid-column:1/-1"><input type="checkbox" style="width:20px;height:20px;min-height:0;flex:none" data-i="soloMO" ${I.soloMO ? 'checked' : ''}> Presupuesto solo de mano de obra (de los análisis se toma solo la mano de obra; materiales a cargo del comitente)</label>
       ${I.destino === 'nueva' ? `<label class="f">Nombre de la obra<input class="txt" data-i="nombre" value="${esc(I.nombre)}"></label>` : '<span></span>'}</div>
-    <div class="scroll" style="max-height:52vh"><table><thead><tr><th>Rubro</th><th>Ítem</th><th>U.</th><th class="n">Cantidad</th><th>Análisis de precios</th></tr></thead><tbody>
+    <div class="scroll" style="max-height:52vh"><table><thead><tr><th>Rubro</th><th>Ítem</th><th>U.</th><th class="n">Cantidad</th><th>Análisis de precios</th><th class="n">Costo base unit. material</th><th class="n">Costo base unit. mano de obra</th></tr></thead><tbody>
     ${I.items.map((it, k) => `<tr><td class="small">${esc(I.rubros.find(r => r.cod === it.rubro)?.nombre || '')}</td><td class="small">${it.codOrig ? `<span class="mute">${esc(it.codOrig)}</span> ` : ''}${esc(it.desc)}</td><td>${esc(it.u)}</td><td class="n">${qty(it.q)}</td>
-      <td><select data-i="apu" data-k="${k}" style="max-width:360px">${opt(it)}</select>${it.apu && A[it.apu] && normU(A[it.apu].u) !== normU(it.u) ? ' <span class="tag warn">otra unidad</span>' : ''}</td></tr>`).join('')}
+      <td><select data-i="apu" data-k="${k}" style="max-width:360px">${opt(it)}</select>${it.apu && A[it.apu] && normU(A[it.apu].u) !== normU(it.u) ? ' <span class="tag warn">otra unidad</span>' : ''}</td>${costoBaseImp(it, k, A, II, I.soloMO)}</tr>`).join('')}
     </tbody></table></div>
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="ghost" data-m="close" type="button">Cancelar</button><button data-i="ok" type="button">Importar ${I.items.length} ítems</button></div></div>`;
 }
@@ -1656,7 +1664,10 @@ $('#modal').addEventListener('change', e => {
   const di = e.target.dataset.i;
   if (di === 'destino') { S.ui.imp.destino = e.target.value; return modalImport(); }
   if (di === 'nombre') { S.ui.imp.nombre = e.target.value; return; }
-  if (di === 'soloMO') { S.ui.imp.soloMO = e.target.checked; return; }
+  if (di === 'soloMO') { S.ui.imp.soloMO = e.target.checked; return modalImport(); }
+  if (di === 'pmat' || di === 'pmo') { const it = S.ui.imp.items[+e.target.dataset.k], v = precioAR(e.target.value) || 0;
+    if (it.pumat == null) it.pumat = it.pumo != null ? 0 : it.pu || 0; if (it.pumo == null) it.pumo = 0;
+    if (di === 'pmat') it.pumat = v; else it.pumo = v; it.pu = 0; return; }
   if (di === 'apu') { const it = S.ui.imp.items[+e.target.dataset.k];
     if (e.target.value === '__buscar') { const L = listaApus(); return abrirBuscador({titulo:`Análisis para: ${it.desc}`, ayuda:`Ítem en ${it.u}.`, lista:L, u:normU(it.u), actual:it.apu, alElegir:id => { it.apu = id; modalImport(); }}); }
     it.apu = e.target.value; return modalImport(); }
