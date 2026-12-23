@@ -31,10 +31,11 @@ async function generarPdf(nombre) {
     PDFlib ||= new Promise((ok, ko) => { const sc = document.createElement('script'); sc.src = 'vendor/html2pdf.bundle.min.js'; sc.onload = ok; sc.onerror = () => { PDFlib = null; ko(new Error('lib')); }; document.head.appendChild(sc); });
     await PDFlib;
     // copia del documento arriba a la izquierda, fuera de la vista, para que no la corte la barra lateral ni el desplazamiento
-    caja = document.createElement('div'); caja.style.cssText = 'position:absolute;left:0;top:0;width:718px;background:#fff;z-index:-1';
+    caja = document.createElement('div'); caja.style.cssText = 'position:absolute;left:0;top:0;width:718px;overflow:hidden;background:#fff;z-index:-1';
     const cl = el.cloneNode(true); cl.classList.add('pdf'); caja.appendChild(cl); document.body.appendChild(caja);
+    if (cl.scrollWidth > 718) cl.style.zoom = String(718 / cl.scrollWidth); // si algo no entra a lo ancho, se achica en vez de cortarse
     const y0 = window.scrollY; window.scrollTo(0, 0);
-    const blob = await window.html2pdf().set({margin:[10, 10, 12, 10], image:{type:'jpeg', quality:0.95}, html2canvas:{scale:2, backgroundColor:'#ffffff', scrollX:0, scrollY:0},
+    const blob = await window.html2pdf().set({margin:[10, 10, 12, 10], image:{type:'jpeg', quality:0.95}, html2canvas:{scale:2, backgroundColor:'#ffffff', scrollX:0, scrollY:0, windowWidth:1280, width:718},
       jsPDF:{unit:'mm', format:'a4', orientation:'portrait'}, pagebreak:{mode:['css', 'legacy'], avoid:['tr', 'h2', 'h3', '.fig-n', '.chart', '.firmas', 'li']}}).from(cl).outputPdf('blob');
     caja.remove(); window.scrollTo(0, y0);
     await guardarArchivo(nombre, blob);
