@@ -34,7 +34,7 @@ async function generarPdf(nombre) {
     caja = document.createElement('div'); caja.style.cssText = 'position:absolute;left:0;top:0;width:718px;max-width:718px;margin:0;padding:0;transform:none;background:#fff;z-index:-1';
     const cl = el.cloneNode(true); cl.classList.add('pdf'); caja.appendChild(cl); document.body.appendChild(caja);
     const y0 = window.scrollY; window.scrollTo(0, 0);
-    const blob = await window.html2pdf().set({margin:[10, 10, 12, 10], image:{type:'jpeg', quality:0.95}, html2canvas:{scale:2, backgroundColor:'#ffffff', scrollX:0, scrollY:0, windowWidth:1280},
+    const blob = await window.html2pdf().set({margin:[10, 10, 12, 10], image:{type:'jpeg', quality:0.95}, html2canvas:{scale:2, backgroundColor:'#ffffff', scrollX:0, scrollY:0, windowWidth:1280, onclone:d => { for (const e of [d.documentElement, d.body]) { e.style.overflow = 'hidden'; e.style.scrollbarWidth = 'none'; } }},
       jsPDF:{unit:'mm', format:'a4', orientation:'portrait'}, pagebreak:{mode:['css', 'legacy'], avoid:['tr', 'h2', 'h3', '.fig-n', '.chart', '.firmas', 'li']}}).from(cl).outputPdf('blob');
     caja.remove(); window.scrollTo(0, y0);
     await guardarArchivo(nombre, blob);

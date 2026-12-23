@@ -206,7 +206,7 @@ button.xs.edit{color:inherit;margin:0 2px 0 0}
 @media print{.chat,.chat-btn{display:none!important}}
 
 /* PDF: nada se sale del ancho de la hoja */
-.doc.pdf{width:718px;max-width:718px;box-sizing:border-box;overflow-wrap:anywhere;font-family:Arial,Helvetica,sans-serif}
+.doc.pdf{width:700px;max-width:700px;box-sizing:border-box;overflow-wrap:anywhere;font-family:Arial,Helvetica,sans-serif}
 .doc.pdf *{max-width:100%;box-sizing:border-box}
 .doc.pdf .rotulo{grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr)}
 .doc.pdf table{width:100%;table-layout:auto}
