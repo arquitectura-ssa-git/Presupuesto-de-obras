@@ -747,11 +747,11 @@ views.certificados = () => {
   const ch = certChain(o, c);
   const sel = ch.find(x => x.cert.n === S.ui.cert) || ch[ch.length - 1];
   const tabla = sel ? (() => {
-    const ci = o.certificados.indexOf(sel.cert), ed = sel.ultimo;
+    const ci = o.certificados.indexOf(sel.cert), ed = sel.ultimo && !sel.cert.bloq;
     const grupos = o.rubros.map(r => ({r, ls:sel.lines.filter(l => l.r.it.rubro === r.cod)})).filter(g => g.ls.length);
-    return `<div class="head" style="margin:18px 0 8px"><div><h2 style="margin:0">Certificado N° ${String(sel.cert.n).padStart(2, '0')}</h2><p class="sub">${ed ? 'Abierto: cargá el avance medido de esta quincena.' : 'Cerrado: los certificados anteriores no se editan para no romper el encadenamiento.'}</p></div>
+    return `<div class="head" style="margin:18px 0 8px"><div><h2 style="margin:0">Certificado N° ${String(sel.cert.n).padStart(2, '0')}</h2><p class="sub">${sel.cert.bloq ? `Bloqueado el ${fDate(sel.cert.bloq)}: desbloquealo para corregir la medición.` : ed ? 'Abierto: cargá el avance medido de esta quincena.' : 'Cerrado: los certificados anteriores no se editan para no romper el encadenamiento.'}</p></div>
       <div class="tools"><label class="f" style="display:flex;gap:6px;align-items:center">Fecha <input type="date" data-set="${P_('certificados', ci, 'fecha')}" data-t="text" value="${esc(sel.cert.fecha)}" ${ed ? '' : 'disabled'}></label>
-      <button data-doc="certificado" data-id="${sel.cert.n}">Imprimir certificado</button><button class="ghost" data-doc="medicion" data-id="${sel.cert.n}">Hoja de medición</button></div></div>
+      ${sel.ultimo ? `<button type="button" class="ghost" data-act="bloqCert" data-ci="${ci}">${sel.cert.bloq ? '🔓 Desbloquear' : '🔒 Bloquear certificado'}</button>` : ''}<button data-doc="certificado" data-id="${sel.cert.n}">Imprimir certificado</button><button class="ghost" data-doc="medicion" data-id="${sel.cert.n}">Hoja de medición</button></div></div>
     <div class="scroll" style="max-height:62vh"><table><thead><tr><th>N°</th><th>Ítem</th><th>U.</th><th class="n">Cant. contrato</th><th class="n">P.U.</th><th class="n">Anterior %</th><th class="n">Actual (cant.)</th><th class="n">Acumulado %</th><th class="n">Anterior $</th><th class="n">Actual $</th><th class="n">Acumulado $</th></tr></thead><tbody>
     ${grupos.map(g => `<tr class="rub"><td>${esc(g.r.cod)}</td><td colspan="8">${esc(g.r.nombre)}</td><td class="n">${money(sum(g.ls.map(l => l.act)))}</td><td class="n">${money(sum(g.ls.map(l => l.acum)))}</td></tr>` + g.ls.map(l => {
       const ov = l.acumQ - l.q > 1e-6, ap = l.q ? l.acumQ / l.q : 0;
@@ -798,8 +798,8 @@ views.general = () => {
   return head('Certificado general', intro, `<button class="brick" data-act="newGeneral" type="button">Nuevo certificado general</button>`) +
   `<div class="scroll"><table><thead><tr><th>N°</th><th>Período</th><th class="n">Al comitente</th><th class="n">Contratistas (cert. + act.)</th><th class="n">Diferencia</th><th class="n">Avance acum.</th></tr></thead><tbody>
   ${o.generales.map(g => { const y = generalCalc(o, g); return `<tr class="click ${g === sel ? 'sel' : ''}" data-gen="${g.n}"><td>${String(g.n).padStart(2, '0')}</td><td>${fDate(g.desde)} al ${fDate(g.hasta)}</td><td class="n"><b>${money(y.totalCliente)}</b></td><td class="n">${money(y.costo)}</td><td class="n">${money(y.dif)}</td><td class="n">${pct(y.total ? y.avAcum / y.total : 0)}</td></tr>`; }).join('')}</tbody></table></div>
-  <div class="head" style="margin:18px 0 8px"><h2 style="margin:0">Certificado general N° ${String(sel.n).padStart(2, '0')}</h2><div class="tools"><button data-doc="general" data-id="${sel.n}">Imprimir certificado general</button></div></div>
-  <div class="grid-f" style="max-width:900px"><label class="f">Desde<input type="date" data-set="${G('desde')}" data-t="text" value="${esc(sel.desde)}"></label><label class="f">Hasta<input type="date" data-set="${G('hasta')}" data-t="text" value="${esc(sel.hasta)}"></label><label class="f">Actualización (%)${numIn(G('actualizacion'), sel.actualizacion, 'pct')}</label><label class="f">Honorarios de dirección (%)${numIn(G('honorarios'), sel.honorarios, 'pct')}</label></div>
+  <div class="head" style="margin:18px 0 8px"><h2 style="margin:0">Certificado general N° ${String(sel.n).padStart(2, '0')}</h2><div class="tools">${sel.bloq ? `<span class="tag warn">bloqueado ${fDate(sel.bloq)}</span>` : ''}<button type="button" class="ghost" data-act="bloqGen" data-gi="${gi}">${sel.bloq ? '🔓 Desbloquear' : '🔒 Bloquear certificado'}</button><button data-doc="general" data-id="${sel.n}">Imprimir certificado general</button></div></div>
+  ${bloqInputs(`<div class="grid-f" style="max-width:900px"><label class="f">Desde<input type="date" data-set="${G('desde')}" data-t="text" value="${esc(sel.desde)}"></label><label class="f">Hasta<input type="date" data-set="${G('hasta')}" data-t="text" value="${esc(sel.hasta)}"></label><label class="f">Actualización (%)${numIn(G('actualizacion'), sel.actualizacion, 'pct')}</label><label class="f">Honorarios de dirección (%)${numIn(G('honorarios'), sel.honorarios, 'pct')}</label></div>`, sel.bloq)}
   <section class="panel"><h3>Índices de ajuste al comitente</h3><p class="small mute">Multiplican los precios del presupuesto en todos los certificados generales de esta obra. 1 = sin ajuste, 1,12 = 12 % más. El índice de un ítem manda sobre el del rubro, y el del rubro sobre el general. Vacío toma el de arriba.</p>
   <label class="f" style="max-width:260px">Índice general${numIn(P_('indCliente', 'general'), K.general ?? 1)}</label>
   <div class="scroll"><table><thead><tr><th>Rubro</th><th class="n">Presupuesto base</th><th class="n">Índice</th><th class="n">Al comitente</th><th></th></tr></thead><tbody>
@@ -831,7 +831,7 @@ const docGeneral = (o, n) => { const g = o.generales.find(y => y.n === +n); cons
   <p>Trabajos ejecutados y medidos entre el ${fDate(g.desde)} y el ${fDate(g.hasta)}, con el avance de obra acumulado a esa fecha.</p>${generalTablas(x, true)}
   <div class="firmas"><div>Dirección técnica</div><div>Conformidad del comitente</div></div>`; };
 function pie(x, ci) {
-  const ed = x.ultimo && !x.contrato.redet?.activa;
+  const ed = x.ultimo && !x.cert.bloq && !x.contrato.redet?.activa;
   return `<div class="scroll" style="margin-top:12px;max-width:640px;margin-left:auto"><table><tbody>
   <tr><td>Subtotal certificado N° ${String(x.cert.n).padStart(2, '0')}</td><td class="n">${money(x.subtotal)}</td></tr>
   <tr><td>Actualización mano de obra ${x.contrato.redet?.activa ? `(índice base ${esc(x.contrato.redet.base)})` : ''} ${ed && ci != null ? `${numIn(P_('certificados', ci, 'actualizacion'), x.cert.actualizacion, 'pct')} %` : pct(x.redPct, 2)}</td><td class="n">${money(x.red)}</td></tr>
@@ -1433,6 +1433,7 @@ function render() {
 }
 const bloqInputs = (h, b) => b ? h.replace(/<input /g, '<input disabled ') : h;
 function setPath(path, raw, t) {
+  { const m = path.match(/^obras\.(\d+)\.(certificados|generales)\.(\d+)\./); if (m && S.obras[+m[1]]?.[m[2]]?.[+m[3]]?.bloq) { toast('Ese certificado está bloqueado: desbloquealo para cambiarlo.'); return; } }
   if (S.params.bloq && /^params\.(?!estudio\.)/.test(path)) { toast('Los parámetros de precio están bloqueados: desbloquealos en Insumos y jornales.'); return; }
   const ks = path.split('.'); let o = S;
   for (let i = 0; i < ks.length - 1; i++) { o = o[ks[i]] ??= (/^\d+$/.test(ks[i + 1]) ? [] : {}); }
@@ -1459,7 +1460,7 @@ main.addEventListener('change', e => {
     return commit();
   }
   if (a === 'medir' || a === 'medirPct') {
-    snapshot(); const c = o.certificados[+el.dataset.ci];
+    const c = o.certificados[+el.dataset.ci]; if (c.bloq) { toast('El certificado está bloqueado.'); return render(); } snapshot();
     const v = a === 'medir' ? +el.dataset.ant + parseNum(el.value) : parseNum(el.value) / 100 * +el.dataset.q;
     if (v) c.medicion[el.dataset.cod] = Math.round(v * 1e6) / 1e6; else delete c.medicion[el.dataset.cod];
     const it = o.items.find(i => i.cod === el.dataset.cod); if (it && v - it.q > 1e-6) toast(`Atención: el ítem ${it.cod} supera el 100 % de su cantidad.`);
@@ -1544,6 +1545,7 @@ main.addEventListener('click', e => {
   else if (a === 'addJornal') { snapshot(); const n = S.jornales.filter(j => j.cod.startsWith('MOC')).length + 1; S.jornales.push({...MOC, cod:'MOC' + n, desc:'Contratista ' + n + ' (presupuesto global)'}); commit(); }
   else if (a === 'addInsumo') fichaInsumo(null);
   else if (a === 'fichaIns') fichaInsumo(b.dataset.cod);
+  else if (a === 'bloqCert' || a === 'bloqGen') { const x = a === 'bloqCert' ? o.certificados[+b.dataset.ci] : o.generales[+b.dataset.gi]; if (!x) return; snapshot(); if (x.bloq) { delete x.bloq; toast('Certificado desbloqueado.'); } else { x.bloq = today(); toast('Certificado bloqueado.'); } return commit(); }
   else if (a === 'bloqParams') { snapshot(); if (S.params.bloq) { delete S.params.bloq; toast('Parámetros desbloqueados.'); } else { S.params.bloq = today(); toast('Parámetros de precio bloqueados.'); } commit(); }
   else if (a === 'addIndice') { snapshot(); const l = S.indices[S.indices.length - 1]; const [y, m] = l.mes.split('-').map(Number); const d = new Date(y, m, 1); S.indices.push({mes:`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`, valor:l.valor}); commit(); }
   else if (a === 'xlsx') { const d = S.ui.doc; if (xlsx[d.type]) xlsx[d.type](o, d.id); else { const el = $('.doc'), t = (el.querySelector('h1')?.innerText || d.type).replace(/[\\/:*?"<>|]/g, '').trim(); xlsxDesdeDoc(el, `${t} - ${o.nombre.replace(/[\\/:*?"<>|]/g, '')}.xlsx`.slice(0, 120)); } }
