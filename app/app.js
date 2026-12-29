@@ -447,13 +447,13 @@ views.insumos = () => {
   const qt = (S.ui.qTar || '').toLowerCase(), tareas = S.jornales.map((j, k) => ({j, k})).filter(({j}) => j.grupo);
   const tarVis = tareas.filter(({j}) => coincide(j.desc + ' ' + j.rubro, qt));
   return head('Insumos y jornales', 'Precios base de materiales y mano de obra. Todo análisis de precios y presupuesto se recalcula al cambiarlos.') +
-  `<div class="cols"><section class="panel"><h3>Parámetros de precio</h3>
+  `<div class="cols">${bloqInputs(`<section class="panel"><h3 style="display:flex;align-items:center;gap:10px">Parámetros de precio ${P.bloq ? `<span class="tag warn">bloqueados ${fDate(P.bloq)}</span>` : ''}<button type="button" class="ghost xs" data-act="bloqParams" style="margin-left:auto">${P.bloq ? 'Desbloquear' : 'Bloquear parámetros'}</button></h3>
     <div class="grid-f">${prm.map(([k, l, ref]) => `<label class="f">${l} <span>${numIn('params.' + k, P[k], 'pct')} %</span><span class="small">referencia de la planilla: ${ref}</span></label>`).join('')}
     <label class="f">Incremento (coef.) ${numIn('params.incremento', P.incremento)}<span class="small">multiplica todos los precios base</span></label>
     <label class="f">Incremento materiales (coef.) ${numIn('params.incMat', P.incMat ?? 1)}<span class="small">solo sobre los materiales, además del general</span></label>
     <label class="f">Incremento mano de obra (coef.) ${numIn('params.incMO', P.incMO ?? 1)}<span class="small">solo sobre jornales y tareas, además del general</span></label>
     <label class="f">Anticipo de compra (días) ${numIn('params.anticipoCompraDias', P.anticipoCompraDias)}</label></div>
-    <p class="small mute">Factor de paso de costo a precio: ${qty(factorK())} (GG, GF, beneficio e impuestos en cascada, como en la planilla).</p></section>
+    <p class="small mute">Factor de paso de costo a precio: ${qty(factorK())} (GG, GF, beneficio e impuestos en cascada, como en la planilla).</p></section>`, P.bloq)}
   <section class="panel"><h3>Mano de obra</h3><div class="scroll"><table><thead><tr><th>Código</th><th>Categoría</th><th>U.</th><th class="n">Básico</th><th>Cargas sociales</th><th class="n">Precio usado</th></tr></thead><tbody>
     ${S.jornales.map((j, k) => j.grupo ? '' : `<tr><td>${esc(j.cod)}</td><td><input class="txt" data-set="jornales.${k}.desc" value="${esc(j.desc)}"></td><td><input class="txt" style="width:4em" data-set="jornales.${k}.u" value="${esc(j.u || 'hs')}"></td><td class="n">${numIn(`jornales.${k}.basico`, j.basico)}</td><td><select data-set="jornales.${k}.cs" data-t="bool" aria-label="Cargas sociales de ${esc(j.cod)}"><option value="1">Aplica (UOCRA)</option><option value="0" ${j.cs === false ? 'selected' : ''}>No aplica (contratista)</option></select></td><td class="n">${money2(jornalHora(j))}${tagPend(j)}</td></tr>`).join('')}
     </tbody></table></div><p class="small mute">Jornales UOCRA por hora: escala nov-2026 zona A (Tucumán), a aprobar. Antes eran los de la planilla (13/05/2021). La categoría MOC es para el contratista que cotiza la mano de obra en forma global: no se le imputan cargas sociales. Cargá su precio y usala en el análisis con coeficiente 1 (o la fracción que corresponda). <button class="ghost" data-act="addJornal" type="button">Agregar categoría contratista</button></p>
@@ -1431,7 +1431,9 @@ function render() {
   const nb = pendientes().length, ai = $('#nav a[href="#insumos"]'); ai.querySelector('.badge')?.remove();
   if (nb) ai.insertAdjacentHTML('beforeend', `<span class="badge" title="Precios a aprobar">${nb}</span>`);
 }
+const bloqInputs = (h, b) => b ? h.replace(/<input /g, '<input disabled ') : h;
 function setPath(path, raw, t) {
+  if (S.params.bloq && /^params\.(?!estudio\.)/.test(path)) { toast('Los parámetros de precio están bloqueados: desbloquealos en Insumos y jornales.'); return; }
   const ks = path.split('.'); let o = S;
   for (let i = 0; i < ks.length - 1; i++) { o = o[ks[i]] ??= (/^\d+$/.test(ks[i + 1]) ? [] : {}); }
   const k = ks[ks.length - 1];
@@ -1542,6 +1544,7 @@ main.addEventListener('click', e => {
   else if (a === 'addJornal') { snapshot(); const n = S.jornales.filter(j => j.cod.startsWith('MOC')).length + 1; S.jornales.push({...MOC, cod:'MOC' + n, desc:'Contratista ' + n + ' (presupuesto global)'}); commit(); }
   else if (a === 'addInsumo') fichaInsumo(null);
   else if (a === 'fichaIns') fichaInsumo(b.dataset.cod);
+  else if (a === 'bloqParams') { snapshot(); if (S.params.bloq) { delete S.params.bloq; toast('Parámetros desbloqueados.'); } else { S.params.bloq = today(); toast('Parámetros de precio bloqueados.'); } commit(); }
   else if (a === 'addIndice') { snapshot(); const l = S.indices[S.indices.length - 1]; const [y, m] = l.mes.split('-').map(Number); const d = new Date(y, m, 1); S.indices.push({mes:`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`, valor:l.valor}); commit(); }
   else if (a === 'xlsx') { const d = S.ui.doc; if (xlsx[d.type]) xlsx[d.type](o, d.id); else { const el = $('.doc'), t = (el.querySelector('h1')?.innerText || d.type).replace(/[\\/:*?"<>|]/g, '').trim(); xlsxDesdeDoc(el, `${t} - ${o.nombre.replace(/[\\/:*?"<>|]/g, '')}.xlsx`.slice(0, 120)); } }
   else if (a === 'plantilla') xlsx.plantilla();
