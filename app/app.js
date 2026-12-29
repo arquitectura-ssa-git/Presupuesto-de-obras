@@ -410,7 +410,7 @@ views.inicio = () => {
   const gens = (o.generales || []).map(g => generalCalc(o, g)), certCli = sum(gens.map(x => x.totalCliente)), costoCert = sum(gens.map(x => x.costo));
   const pend = P.adic.filter(x => !x.a.aprobado);
   return head(esc(o.nombre), `${esc(o.ubicacion)}${o.sup ? ` · ${qty(o.sup)} m²` : ''} · inicio ${fDate(o.inicio)} · ${o.semanas} ${pL(o).pl}`,
-    `<button data-doc="presupuesto">Imprimir presupuesto</button><button class="ghost" data-doc="plan">Imprimir plan y curva</button>`) +
+    `<button data-doc="presupuesto">Imprimir presupuesto</button><button class="ghost" data-doc="plan">Imprimir plan y curva</button><button data-doc="presupuesto" data-id="cliente">Presupuesto al comitente</button><button class="ghost" data-doc="plan" data-id="cliente">Plan y curva al comitente</button>`) +
   `<div class="figs">
     <div class="fig-n"><div class="l">Presupuesto sin IVA</div><div class="v">${money(P.total)}</div><div class="d">${o.sup ? money(P.total / o.sup) + ' por m²' : `con IVA ${money(P.total + P.iva)}`}</div></div>
     <div class="fig-n"><div class="l">Materiales / mano de obra</div><div class="v">${pct(P.total ? P.mat / P.total : 0, 0)} / ${pct(P.total ? P.mo / P.total : 0, 0)}</div><div class="d">${money(P.mat)} · ${money(P.mo)}</div></div>
