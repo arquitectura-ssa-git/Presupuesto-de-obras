@@ -239,10 +239,10 @@ function panelArmadura(a, k) {
     <button type="button" class="ghost" data-act="addArmLin" data-k="${k}">Agregar armadura</button></p></div>`;
 }
 function apuCalc(a, II = insIdx()) {
-  const P = S.params, inc = P.incremento || 1;
+  const P = S.params, inc = P.incremento || 1, iM = inc * (P.incMat || 1), iO = inc * (P.incMO || 1);
   const J = Object.fromEntries(S.jornales.map(j => [j.cod, j]));
-  const mat = a.mat.map(l => { const i = II[l.cod]; const pu = (i?.pu || 0) * inc; return {...l, desc:i?.desc || l.cod, u:i?.u || '', pu, parc:pu * l.cc}; });
-  const mo = a.mo.map(l => { const j = J[l.cod], i = j ? null : II[l.cod]; const pu = (j ? jornalHora(j) : (i?.pu || 0)) * inc; return {...l, desc:j?.desc || i?.desc || l.cod, u:j ? (j.u || 'hs') : (i?.u || ''), pu, parc:pu * l.cc, sinCargas:j ? j.cs === false : true}; });
+  const mat = a.mat.map(l => { const i = II[l.cod]; const pu = (i?.pu || 0) * iM; return {...l, desc:i?.desc || l.cod, u:i?.u || '', pu, parc:pu * l.cc}; });
+  const mo = a.mo.map(l => { const j = J[l.cod], i = j ? null : II[l.cod]; const pu = (j ? jornalHora(j) : (i?.pu || 0)) * iO; return {...l, desc:j?.desc || i?.desc || l.cod, u:j ? (j.u || 'hs') : (i?.u || ''), pu, parc:pu * l.cc, sinCargas:j ? j.cs === false : true}; });
   const eq = sum(a.eq.map(e => e.monto * inc));
   const cm = sum(mat.map(l => l.parc)), cmo = sum(mo.map(l => l.parc)), costo = cm + cmo + eq;
   const g = costo * P.gg, f = (costo + g) * P.gf, b = (costo + g + f) * P.beneficio, t = (costo + g + f + b) * P.impuestos;
@@ -350,7 +350,7 @@ function compras(o = O()) {
   }
   for (const e of o.comprasExtra || []) { const i = II[e.cod]; if (!i || !(e.q > 0)) continue; // materiales agregados a mano al pedido
     const x = m[e.cod] ||= {ins:i, q:0, semana:9999, items:[]}; x.q += +e.q; x.semana = Math.min(x.semana, +e.semana || 0); x.items.push('a mano'); }
-  const inc = S.params.incremento || 1;
+  const inc = (S.params.incremento || 1) * (S.params.incMat || 1);
   return Object.values(m).map(x => {
     const pres = x.ins.pres > 0 ? x.ins.pres : 1;
     const necesidad = pIni(o, x.semana);
@@ -446,10 +446,12 @@ views.insumos = () => {
   const prm = [['cargasSociales','Cargas sociales','65 %'],['gg','Gastos generales','10 %'],['gf','Gastos financieros','3 %'],['beneficio','Beneficio','10 %'],['impuestos','Gastos impositivos (sin IVA)','3,61 %'],['iva','IVA','21 %']];
   const qt = (S.ui.qTar || '').toLowerCase(), tareas = S.jornales.map((j, k) => ({j, k})).filter(({j}) => j.grupo);
   const tarVis = tareas.filter(({j}) => coincide(j.desc + ' ' + j.rubro, qt));
-  return head('Insumos y jornales', 'Precios base de materiales y mano de obra. Todo análisis de precios y presupuesto se recalcula al cambiarlos.') + panelPendientes() +
+  return head('Insumos y jornales', 'Precios base de materiales y mano de obra. Todo análisis de precios y presupuesto se recalcula al cambiarlos.') +
   `<div class="cols"><section class="panel"><h3>Parámetros de precio</h3>
     <div class="grid-f">${prm.map(([k, l, ref]) => `<label class="f">${l} <span>${numIn('params.' + k, P[k], 'pct')} %</span><span class="small">referencia de la planilla: ${ref}</span></label>`).join('')}
     <label class="f">Incremento (coef.) ${numIn('params.incremento', P.incremento)}<span class="small">multiplica todos los precios base</span></label>
+    <label class="f">Incremento materiales (coef.) ${numIn('params.incMat', P.incMat ?? 1)}<span class="small">solo sobre los materiales, además del general</span></label>
+    <label class="f">Incremento mano de obra (coef.) ${numIn('params.incMO', P.incMO ?? 1)}<span class="small">solo sobre jornales y tareas, además del general</span></label>
     <label class="f">Anticipo de compra (días) ${numIn('params.anticipoCompraDias', P.anticipoCompraDias)}</label></div>
     <p class="small mute">Factor de paso de costo a precio: ${qty(factorK())} (GG, GF, beneficio e impuestos en cascada, como en la planilla).</p></section>
   <section class="panel"><h3>Mano de obra</h3><div class="scroll"><table><thead><tr><th>Código</th><th>Categoría</th><th>U.</th><th class="n">Básico</th><th>Cargas sociales</th><th class="n">Precio usado</th></tr></thead><tbody>
@@ -457,17 +459,19 @@ views.insumos = () => {
     </tbody></table></div><p class="small mute">Jornales UOCRA por hora: escala nov-2026 zona A (Tucumán), a aprobar. Antes eran los de la planilla (13/05/2021). La categoría MOC es para el contratista que cotiza la mano de obra en forma global: no se le imputan cargas sociales. Cargá su precio y usala en el análisis con coeficiente 1 (o la fracción que corresponda). <button class="ghost" data-act="addJornal" type="button">Agregar categoría contratista</button></p>
     <h3 style="margin-top:14px">Índice para redeterminación</h3><div class="scroll" style="max-height:220px"><table><thead><tr><th>Mes</th><th class="n">Valor $/m²</th></tr></thead><tbody>
     ${S.indices.map((x, k) => `<tr><td>${esc(x.mes)}</td><td class="n">${numIn(`indices.${k}.valor`, x.valor)}</td></tr>`).join('')}</tbody></table></div>
-    <p class="small mute">Fuente: revista AyC nov-2026, valor del m² de construcción en Tucumán. <button class="ghost" data-act="addIndice" type="button">Agregar mes</button></p></section></div>
-  <h2>Materiales <span class="mute small">${S.insumos.length} insumos</span></h2>
-  <div class="tools" style="margin:8px 0"><input id="qIns" type="search" placeholder="Buscar insumo, código o tipo" value="${esc(S.ui.qIns || '')}" style="min-width:260px"><button class="ghost" data-act="addInsumo" type="button">Agregar insumo</button><label class="btn" title="Excel, CSV, PDF o captura de pantalla con descripción y precio">Importar lista de precios (Excel, PDF o captura)<input type="file" accept=".xlsx,.csv,.txt,.xls,.pdf,image/*" data-act="impLista" hidden></label></div>
-  <div class="scroll" style="max-height:65vh"><table><thead><tr><th>Código</th><th>Tipo</th><th>Insumo</th><th>U.</th><th class="n">Presentación</th><th class="n">P.U. sin IVA</th><th class="n">Precio envase</th><th class="n">En APU</th></tr></thead><tbody>
-  ${lista.map(({i, k}) => `<tr class="${i.borrador ? 'mute' : ''}"><td style="white-space:nowrap"><button type="button" class="ghost xs edit" data-act="fichaIns" data-cod="${esc(i.cod)}" title="Editar ficha de ${esc(i.desc)}" aria-label="Editar ficha">✎</button> ${esc(i.cod)}</td><td class="small">${esc(i.tipo)}${i.borrador ? ' <span class="tag warn">borrador</span>' : ''}</td><td><input class="txt" data-set="insumos.${k}.desc" value="${esc(i.desc)}"></td><td>${esc(i.u)}</td><td class="n">${numIn(`insumos.${k}.pres`, i.pres)}</td><td class="n">${numIn(`insumos.${k}.pu`, i.pu)}${tagPend(i)}</td><td class="n">${money(i.pu * (i.pres || 1))}</td><td class="n">${usos[i.cod] || ''}</td></tr>`).join('')}
-  </tbody></table></div>
+    <p class="small mute">Fuente: revista AyC nov-2026, valor del m² de construcción en Tucumán. <button class="ghost" data-act="addIndice" type="button">Agregar mes</button></p></section></div>` + panelPendientes() +
+  `
   <h2>Mano de obra por tarea <span class="mute small">${tareas.length} tareas · revista AyC nov-2026, lista N° 102</span></h2>
   <p class="small mute">Precios de mano de obra por unidad de tarea (sin materiales), para comparar cotizaciones de contratistas o usarlos en un análisis como mano de obra sin cargas sociales.</p>
   <div class="tools" style="margin:8px 0"><input id="qTar" type="search" placeholder="Buscar tarea o rubro" value="${esc(S.ui.qTar || '')}" style="min-width:260px"><label class="btn" title="Excel, CSV, PDF o captura de pantalla con descripción y precio">Importar lista de mano de obra (Excel, PDF o captura)<input type="file" accept=".xlsx,.csv,.txt,.xls,.pdf,image/*" data-act="impListaMO" hidden></label></div>
   <div class="scroll" style="max-height:55vh"><table><thead><tr><th>Código</th><th>Rubro</th><th>Tarea</th><th>U.</th><th class="n">Precio</th></tr></thead><tbody>
   ${tarVis.map(({j, k}) => `<tr><td>${esc(j.cod)}</td><td class="small">${esc(j.rubro)}</td><td class="small">${esc(j.desc)}</td><td>${esc(j.u)}</td><td class="n">${numIn(`jornales.${k}.basico`, j.basico)}${j.aprob?.como === 'lista' ? ` <span class="tag ok" title="Actualizado el ${fDate(j.aprob.fecha)}">${esc(j.aprob.fuente)}</span>` : ''}</td></tr>`).join('')}
+  </tbody></table></div>` +
+  `
+  <h2>Materiales <span class="mute small">${S.insumos.length} insumos</span></h2>
+  <div class="tools" style="margin:8px 0"><input id="qIns" type="search" placeholder="Buscar insumo, código o tipo" value="${esc(S.ui.qIns || '')}" style="min-width:260px"><button class="ghost" data-act="addInsumo" type="button">Agregar insumo</button><label class="btn" title="Excel, CSV, PDF o captura de pantalla con descripción y precio">Importar lista de precios (Excel, PDF o captura)<input type="file" accept=".xlsx,.csv,.txt,.xls,.pdf,image/*" data-act="impLista" hidden></label></div>
+  <div class="scroll" style="max-height:65vh"><table><thead><tr><th>Código</th><th>Tipo</th><th>Insumo</th><th>U.</th><th class="n">Presentación</th><th class="n">P.U. sin IVA</th><th class="n">Precio envase</th><th class="n">En APU</th></tr></thead><tbody>
+  ${lista.map(({i, k}) => `<tr class="${i.borrador ? 'mute' : ''}"><td style="white-space:nowrap"><button type="button" class="ghost xs edit" data-act="fichaIns" data-cod="${esc(i.cod)}" title="Editar ficha de ${esc(i.desc)}" aria-label="Editar ficha">✎</button> ${esc(i.cod)}</td><td class="small">${esc(i.tipo)}${i.borrador ? ' <span class="tag warn">borrador</span>' : ''}</td><td><input class="txt" data-set="insumos.${k}.desc" value="${esc(i.desc)}"></td><td>${esc(i.u)}</td><td class="n">${numIn(`insumos.${k}.pres`, i.pres)}</td><td class="n">${numIn(`insumos.${k}.pu`, i.pu)}${tagPend(i)}</td><td class="n">${money(i.pu * (i.pres || 1))}</td><td class="n">${usos[i.cod] || ''}</td></tr>`).join('')}
   </tbody></table></div>`;
 };
 
